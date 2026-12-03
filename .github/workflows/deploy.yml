@@ -115,8 +115,44 @@ jobs:
             echo "Missing VPS_KNOWN_HOSTS secret. Pin the VPS SSH host key to prevent MITM attacks."
             exit 1
           fi
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          python <<'PY' > ~/.ssh/known_hosts
+          import os
+
+          raw = os.environ["VPS_KNOWN_HOSTS"]
+          raw = raw.lstrip("\ufeff").strip()
+          if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in "'\"":
+              raw = raw[1:-1]
+          raw = raw.replace("\\r\\n", "\n").replace("\\n", "\n")
+          raw = raw.replace("\r\n", "\n").replace("\r", "\n")
+
+          host = os.environ.get("VPS_HOST", "").strip()
+          port = (os.environ.get("VPS_PORT") or "22").strip() or "22"
+
+          lines = []
+          for line in raw.splitlines():
+              stripped = line.strip()
+              if not stripped or stripped.startswith("#"):
+                  continue
+              parts = stripped.split(None, 2)
+              if len(parts) == 3 and port != "22" and parts[0] == host:
+                  stripped = f"[{host}]:{port} {parts[1]} {parts[2]}"
+              lines.append(stripped)
+
+          if not lines:
+              raise SystemExit("VPS_KNOWN_HOSTS secret contains no valid host key entries.")
+
+          print("\n".join(lines) + "\n", end="")
+          PY
           chmod 600 ~/.ssh/known_hosts
+          TARGET_HOST="$VPS_HOST"
+          if [ -n "${VPS_PORT:-}" ] && [ "$VPS_PORT" != "22" ]; then
+            TARGET_HOST="[$VPS_HOST]:$VPS_PORT"
+          fi
+          if ! ssh-keygen -F "$TARGET_HOST" -f ~/.ssh/known_hosts >/dev/null 2>&1; then
+            echo "VPS_KNOWN_HOSTS does not contain a matching entry for the configured VPS host/port."
+            echo "Update VPS_KNOWN_HOSTS with: ssh-keyscan -p <PORT> -t ed25519 -H <HOST>"
+            exit 1
+          fi
 
       - name: Upload release
         env:
