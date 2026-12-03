@@ -7,7 +7,24 @@ export const STORAGE_KEYS = {
   IS_SPECTATOR: 'scrumpoker_is_spectator',
   RECENT_ROOMS: 'scrumpoker_recent_rooms',
   CRAB_MODE: 'scrumpoker_crab_mode',
+  THEME: 'scrumpoker_theme',
 };
+
+export function safeGetItem(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+export function safeSetItem(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Ignore storage restrictions (strict incognito, etc.)
+  }
+}
 
 /**
  * Unique persistent user ID for session identification across page refreshes.

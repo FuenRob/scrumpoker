@@ -33,6 +33,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
+
+      - name: Run linter
+        run: pnpm lint
+
       - name: Run tests
         run: pnpm test
 
@@ -105,10 +111,12 @@ jobs:
           print(key, end="")
           PY
           chmod 600 ~/.ssh/deploy_key
-          if [ -n "$VPS_KNOWN_HOSTS" ]; then
-            printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          if [ -z "$VPS_KNOWN_HOSTS" ]; then
+            echo "Missing VPS_KNOWN_HOSTS secret. Pin the VPS SSH host key to prevent MITM attacks."
+            exit 1
           fi
-          ssh-keyscan -p "${VPS_PORT:-22}" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
 
       - name: Upload release
         env:
@@ -120,7 +128,7 @@ jobs:
           scp \
             -o BatchMode=yes \
             -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=accept-new \
+            -o StrictHostKeyChecking=yes \
             -i ~/.ssh/deploy_key \
             -P "${VPS_PORT:-22}" \
             release.tgz \
@@ -136,7 +144,7 @@ jobs:
           ssh \
             -o BatchMode=yes \
             -o IdentitiesOnly=yes \
-            -o StrictHostKeyChecking=accept-new \
+            -o StrictHostKeyChecking=yes \
             -i ~/.ssh/deploy_key \
             -p "${VPS_PORT:-22}" \
             "${VPS_USER}@${VPS_HOST}" \

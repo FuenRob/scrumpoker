@@ -9,10 +9,9 @@ import type { LegalTab } from './LegalModal';
 
 interface PreFooterProps {
   onOpenLegal: (tab: LegalTab) => void;
-  crabMode?: boolean;
 }
 
-const CURRENT_YEAR = 2026;
+const CURRENT_YEAR = new Date().getFullYear();
 
 export const PreFooter: React.FC<PreFooterProps> = ({ onOpenLegal }) => {
   const legalLinks: { id: LegalTab; label: string; icon: React.FC<{ className?: string }> }[] = [
@@ -47,7 +46,7 @@ export const PreFooter: React.FC<PreFooterProps> = ({ onOpenLegal }) => {
         </nav>
 
         {/* Separador sutil */}
-        <div className="w-12 h-px bg-zinc-200 dark:border-zinc-800" />
+        <div className="w-12 h-px bg-zinc-200 dark:bg-zinc-800" />
 
         {/* Créditos y Copyright */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-zinc-400 dark:text-zinc-500 font-light">

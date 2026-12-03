@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { CrabIcon } from './CrabIcon';
+import { CrabIconPaths } from './CrabIcon';
 
 interface CrabSwarmProps {
   active: boolean;
@@ -18,7 +18,8 @@ interface CrabParticle {
   zIndex: number;
 }
 
-const CRAB_COUNT = 55;
+const DESKTOP_CRAB_COUNT = 45;
+const MOBILE_CRAB_COUNT = 24;
 
 // Pure deterministic pseudo-random generator
 function seededRandom(seed: number): number {
@@ -26,9 +27,17 @@ function seededRandom(seed: number): number {
   return x - Math.floor(x);
 }
 
-function generateParticles(): CrabParticle[] {
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function generateParticles(count: number): CrabParticle[] {
   const items: CrabParticle[] = [];
-  for (let i = 0; i < CRAB_COUNT; i++) {
+  for (let i = 0; i < count; i++) {
     const seed = (i + 1) * 37.17;
     const r1 = seededRandom(seed);
     const r2 = seededRandom(seed + 1.33);
@@ -43,7 +52,7 @@ function generateParticles(): CrabParticle[] {
     const jitter = (r1 - 0.5) * 6;
     const top = Math.min(94, Math.max(3, bucketBase + jitter));
 
-    // Size distribution: normal (36-52px), tiny (24-32px), giant (58-72px)
+    // Size distribution: normal (36-52px), tiny (24-32px), giant (56-72px)
     let size: number;
     if (r2 < 0.2) {
       size = 24 + r3 * 8;
@@ -85,18 +94,28 @@ export const CrabSwarm: React.FC<CrabSwarmProps> = ({
   duration = 5500,
   onComplete,
 }) => {
+  const reducedMotion = active && prefersReducedMotion();
+
   useEffect(() => {
     if (!active) return;
+    if (reducedMotion) {
+      onComplete?.();
+      return;
+    }
     const timer = setTimeout(() => {
       onComplete?.();
     }, duration);
     return () => clearTimeout(timer);
-  }, [active, duration, onComplete]);
+  }, [active, reducedMotion, duration, onComplete]);
 
   const particles = useMemo(() => {
-    if (!active) return [];
-    return generateParticles();
-  }, [active]);
+    if (!active || reducedMotion) return [];
+    const count =
+      typeof window !== 'undefined' && window.innerWidth < 640
+        ? MOBILE_CRAB_COUNT
+        : DESKTOP_CRAB_COUNT;
+    return generateParticles(count);
+  }, [active, reducedMotion]);
 
   if (!active || particles.length === 0) return null;
 
@@ -105,6 +124,15 @@ export const CrabSwarm: React.FC<CrabSwarmProps> = ({
       aria-hidden="true"
       className="fixed inset-0 pointer-events-none overflow-hidden z-50 select-none"
     >
+      {/* Shared SVG symbol definition reused by all particles */}
+      <svg className="hidden" aria-hidden="true">
+        <defs>
+          <symbol id="crab-swarm-symbol" viewBox="0 0 36 36" fill="none">
+            <CrabIconPaths />
+          </symbol>
+        </defs>
+      </svg>
+
       {particles.map((p) => (
         <div
           key={p.id}
@@ -125,7 +153,9 @@ export const CrabSwarm: React.FC<CrabSwarmProps> = ({
               animationDuration: `${p.wobbleDuration}s`,
             }}
           >
-            <CrabIcon className="w-full h-full drop-shadow-md" />
+            <svg viewBox="0 0 36 36" className="w-full h-full" aria-hidden="true">
+              <use href="#crab-swarm-symbol" />
+            </svg>
           </div>
         </div>
       ))}

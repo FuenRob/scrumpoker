@@ -74,9 +74,15 @@ export function hydrateRoomFromState(state: RoomState, hostSocketId: string): In
   return room;
 }
 
-export function sanitizeRoomState(room: InternalRoom, recipientSocketId: string): RoomState {
+export interface RoomStateProjector {
+  baseState: RoomState;
+  forRecipient: (recipientSocketId: string) => RoomState;
+}
+
+export function createRoomStateProjector(room: InternalRoom): RoomStateProjector {
   const seenUserKeys = new Set<string>();
-  const participants = [];
+  const baseParticipants: RoomState['participants'] = [];
+  const indexBySocketId = new Map<string, number>();
 
   for (const user of room.users.values()) {
     // Deduplicate by persistent userId or socketId (allows distinct users with same display name)
@@ -86,28 +92,55 @@ export function sanitizeRoomState(room: InternalRoom, recipientSocketId: string)
     }
     seenUserKeys.add(uniqueKey);
 
-    const isSelf = user.socketId === recipientSocketId;
-    participants.push({
+    indexBySocketId.set(user.socketId, baseParticipants.length);
+    baseParticipants.push({
       id: user.socketId,
       name: user.name,
       avatarColor: user.avatarColor,
       isSpectator: user.isSpectator,
       hasVoted: user.vote !== null,
-      vote: room.isRevealed || isSelf ? user.vote : null,
+      vote: room.isRevealed ? user.vote : null,
       isHost: user.socketId === room.hostSocketId,
     });
   }
 
-  return {
+  const baseState: RoomState = {
     roomId: room.id,
     roomName: room.name,
     storyTitle: room.storyTitle,
     deckType: room.deckType,
     isRevealed: room.isRevealed,
-    participants,
+    participants: baseParticipants,
     history: room.history,
     hostId: room.hostSocketId,
   };
+
+  return {
+    baseState,
+    forRecipient(recipientSocketId: string): RoomState {
+      if (room.isRevealed || !recipientSocketId) {
+        return baseState;
+      }
+      const selfUser = room.users.get(recipientSocketId);
+      if (!selfUser || selfUser.vote === null) {
+        return baseState;
+      }
+      const idx = indexBySocketId.get(recipientSocketId);
+      if (idx === undefined) {
+        return baseState;
+      }
+      const personalized = baseParticipants.slice();
+      personalized[idx] = { ...baseParticipants[idx], vote: selfUser.vote };
+      return {
+        ...baseState,
+        participants: personalized,
+      };
+    },
+  };
+}
+
+export function sanitizeRoomState(room: InternalRoom, recipientSocketId: string): RoomState {
+  return createRoomStateProjector(room).forRecipient(recipientSocketId);
 }
 
 export function calculateHistoryRecord(room: InternalRoom): HistoryItem | null {

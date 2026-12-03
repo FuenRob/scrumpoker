@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X, History, Copy, Check, Calendar } from 'lucide-react';
 import { CrabIcon } from './CrabIcon';
 import type { HistoryItem } from '../types';
@@ -10,12 +10,32 @@ interface HistoryDrawerProps {
   onClose: () => void;
 }
 
-export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
+export const HistoryDrawer: React.FC<HistoryDrawerProps> = React.memo(({
   isOpen,
   history,
   onClose,
 }) => {
   const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
@@ -35,25 +55,48 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
       md += `| ${safeTitle} | ${item.average !== null ? item.average + ' pt' : '—'} | ${item.agreementPercentage}% | ${votesStr} |\n`;
     }
 
-    navigator.clipboard.writeText(md);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    navigator.clipboard
+      .writeText(md)
+      .then(() => {
+        setCopied(true);
+        if (copiedTimerRef.current) {
+          clearTimeout(copiedTimerRef.current);
+        }
+        copiedTimerRef.current = setTimeout(() => {
+          copiedTimerRef.current = null;
+          setCopied(false);
+        }, 2000);
+      })
+      .catch(() => {
+        // Clipboard permission denied or unavailable
+      });
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-zinc-950/40 dark:bg-zinc-950/70 backdrop-blur-sm animate-in fade-in duration-150 font-sans transition-colors duration-150">
-      <div className="w-full max-w-sm bg-white dark:bg-zinc-900 border-l border-zinc-200 dark:border-zinc-800 h-full flex flex-col shadow-2xl animate-in slide-in-from-right duration-200">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-zinc-950/40 dark:bg-zinc-950/70 backdrop-blur-sm animate-fade-in font-sans transition-colors duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="history-drawer-title"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-sm bg-white dark:bg-zinc-900 border-l border-zinc-200 dark:border-zinc-800 h-full flex flex-col shadow-2xl animate-slide-in-right"
+        onClick={(e) => e.stopPropagation()}
+      >
         
         {/* Drawer Header */}
         <div className="p-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <History className="w-4 h-4 text-zinc-500 dark:text-zinc-400 stroke-[1.5]" />
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Historial de estimaciones</h2>
+            <h2 id="history-drawer-title" className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Historial de estimaciones</h2>
             <span className="text-[11px] text-zinc-400 dark:text-zinc-500 font-light">({history.length})</span>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-md text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            aria-label="Cerrar historial"
+            className="p-1 rounded-md text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -140,4 +183,4 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
       </div>
     </div>
   );
-};
+});

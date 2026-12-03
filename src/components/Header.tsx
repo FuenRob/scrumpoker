@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Copy,
   Check,
@@ -39,7 +39,7 @@ interface HeaderProps {
   onOpenLegal?: (tab: LegalTab) => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({
+export const Header: React.FC<HeaderProps> = React.memo(({
   roomState,
   userName,
   avatarColor,
@@ -63,10 +63,18 @@ export const Header: React.FC<HeaderProps> = ({
   const [copied, setCopied] = useState(false);
   const [isEditingStory, setIsEditingStory] = useState(false);
   const [storyInput, setStoryInput] = useState(roomState.storyTitle);
-  const logoClicksRef = React.useRef<number[]>([]);
+  const logoClicksRef = useRef<number[]>([]);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleLogoBadgeClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleLogoBadgeClick = () => {
     const now = Date.now();
     logoClicksRef.current = [...logoClicksRef.current.filter((t) => now - t < 2500), now];
     if (logoClicksRef.current.length >= 5) {
@@ -83,7 +91,13 @@ export const Header: React.FC<HeaderProps> = ({
   const handleCopy = () => {
     onCopyLink();
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copiedTimerRef.current) {
+      clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = setTimeout(() => {
+      copiedTimerRef.current = null;
+      setCopied(false);
+    }, 2000);
   };
 
   const handleStorySubmit = (e: React.FormEvent) => {
@@ -98,21 +112,24 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="max-w-6xl xl:max-w-7xl 2xl:max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
         {/* Left: Brand & Room name */}
         <div className="flex items-center gap-3 min-w-0">
-          <div
-            className="flex items-center gap-2 cursor-pointer hover:opacity-80 transition-opacity"
-            onClick={onLeaveRoom}
-            title="Volver al inicio"
-          >
-            <div
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
               onClick={handleLogoBadgeClick}
-              className="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-xs font-bold text-zinc-800 dark:text-zinc-200 select-none hover:scale-105 active:scale-95 transition-transform"
+              className="w-7 h-7 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-xs font-bold text-zinc-800 dark:text-zinc-200 select-none hover:scale-105 active:scale-95 transition-transform cursor-pointer"
               title={crabMode ? '🦀 Modo cangrejo activo' : 'Scrum Poker'}
+              aria-label={crabMode ? 'Scrum Poker (modo cangrejo activo)' : 'Logo Scrum Poker'}
             >
               {crabMode ? <CrabIcon className="w-4 h-4" /> : '♠'}
-            </div>
-            <span className="font-semibold text-sm tracking-tight text-zinc-900 dark:text-zinc-100 hidden sm:inline">
+            </button>
+            <button
+              type="button"
+              onClick={onLeaveRoom}
+              title="Volver al inicio"
+              className="font-semibold text-sm tracking-tight text-zinc-900 dark:text-zinc-100 hidden sm:inline hover:opacity-80 transition-opacity cursor-pointer"
+            >
               Scrum Poker
-            </span>
+            </button>
           </div>
 
           <div className="h-4 w-px bg-zinc-200 dark:bg-zinc-800 hidden sm:block" />
@@ -159,6 +176,7 @@ export const Header: React.FC<HeaderProps> = ({
             <select
               value={roomState.deckType}
               onChange={(e) => onChangeDeck(e.target.value as DeckType)}
+              aria-label="Baraja de estimación"
               className="bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 text-xs rounded-lg px-2.5 py-1 pr-6 appearance-none focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600 cursor-pointer"
             >
               {Object.entries(DECKS).map(([key, deck]) => (
@@ -172,8 +190,10 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Theme Toggle Button */}
           <button
+            type="button"
             onClick={onToggleTheme}
             title={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+            aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
             className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200 border border-zinc-200 dark:border-zinc-800 transition-colors cursor-pointer"
           >
             {theme === 'dark' ? (
@@ -215,8 +235,10 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* History drawer trigger */}
           <button
+            type="button"
             onClick={onOpenHistory}
             title="Ver historial de estimaciones"
+            aria-label="Ver historial de estimaciones"
             className="relative p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200 border border-zinc-200 dark:border-zinc-800 transition-colors cursor-pointer"
           >
             <History className="w-4 h-4 stroke-[1.5]" />
@@ -248,8 +270,10 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Legal & Privacy modal */}
           <button
+            type="button"
             onClick={() => onOpenLegal?.('notice')}
             title="Información legal y privacidad"
+            aria-label="Información legal y privacidad"
             className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-400 hover:text-zinc-900 dark:text-zinc-500 dark:hover:text-zinc-200 border border-zinc-200 dark:border-zinc-800 transition-colors cursor-pointer"
           >
             <ShieldCheck className="w-4 h-4 stroke-[1.5]" />
@@ -257,8 +281,10 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Leave room */}
           <button
+            type="button"
             onClick={onLeaveRoom}
             title="Salir de la sala"
+            aria-label="Salir de la sala"
             className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-400 hover:text-zinc-900 dark:text-zinc-500 dark:hover:text-zinc-200 border border-zinc-200 dark:border-zinc-800 transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4 stroke-[1.5]" />
@@ -299,9 +325,10 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               </form>
             ) : (
-              <div
+              <button
+                type="button"
                 onClick={handleStartEditingStory}
-                className="flex items-center gap-2 group cursor-pointer min-w-0"
+                className="flex items-center gap-2 group cursor-pointer min-w-0 text-left"
                 title="Haz clic para definir o editar la tarea a estimar"
               >
                 <span className="text-xs text-zinc-700 dark:text-zinc-300 group-hover:text-zinc-950 dark:group-hover:text-zinc-100 truncate font-light">
@@ -312,7 +339,7 @@ export const Header: React.FC<HeaderProps> = ({
                   )}
                 </span>
                 <Edit2 className="w-3 h-3 text-zinc-400 dark:text-zinc-600 group-hover:text-zinc-600 dark:group-hover:text-zinc-400 shrink-0 transition-colors" />
-              </div>
+              </button>
             )}
           </div>
 
@@ -323,4 +350,4 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
     </header>
   );
-};
+});

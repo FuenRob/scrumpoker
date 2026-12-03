@@ -94,10 +94,15 @@ pnpm start
 
 ## 🧪 Pruebas Automatizadas
 
-Para validar el flujo completo de sincronización en tiempo real (unión a sala, enmascaramiento de votos secretos, revelación y reinicio):
+Para validar el motor de salas, estadísticas y helpers de seguridad (sin necesidad de servidor):
 ```bash
-# Con el servidor arrancado en segundo plano
 pnpm test
+```
+
+Para validar el flujo completo de sincronización en tiempo real contra el servidor Socket.IO (enmascaramiento de votos, cabeceras HTTP de seguridad, CORS y eventos):
+```bash
+# Con el servidor arrancado en segundo plano (pnpm start)
+pnpm test:e2e
 ```
 
 ---

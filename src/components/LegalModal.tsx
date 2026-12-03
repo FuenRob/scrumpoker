@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   ShieldCheck,
@@ -31,6 +31,15 @@ export const LegalModal: React.FC<LegalModalProps> = ({
   const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearSuccess, setClearSuccess] = useState(false);
+  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (clearTimerRef.current) {
+        clearTimeout(clearTimerRef.current);
+      }
+    };
+  }, []);
 
   if (initialTab !== prevInitialTab) {
     setPrevInitialTab(initialTab);
@@ -68,7 +77,11 @@ export const LegalModal: React.FC<LegalModalProps> = ({
       }
       setClearSuccess(true);
       setConfirmClear(false);
-      setTimeout(() => {
+      if (clearTimerRef.current) {
+        clearTimeout(clearTimerRef.current);
+      }
+      clearTimerRef.current = setTimeout(() => {
+        clearTimerRef.current = null;
         setClearSuccess(false);
         onDataCleared?.();
       }, 1500);
@@ -86,7 +99,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-black/60 backdrop-blur-sm animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-black/60 backdrop-blur-sm animate-fade-in"
       role="dialog"
       aria-modal="true"
       aria-labelledby="legal-modal-title"

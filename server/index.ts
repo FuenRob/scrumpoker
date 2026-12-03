@@ -6,7 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import {
   createRoom,
-  sanitizeRoomState,
+  createRoomStateProjector,
   addUserToRoom,
   removeUserFromRoom,
   castVoteInRoom,
@@ -24,46 +24,108 @@ import {
   sanitizeDeckType,
   sanitizeRoomId,
 } from '../src/utils/validation.ts';
+import {
+  FixedWindowRateLimiter,
+  buildContentSecurityPolicy,
+  getClientIp,
+  getEffectiveHost,
+  isOriginAllowed,
+  parseAllowedOrigins,
+  shouldTrustProxy,
+} from './security.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const allowedOrigins = process.env.ALLOWED_ORIGINS
-  ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
-  : '*';
+const isProduction = process.env.NODE_ENV === 'production';
+const trustProxyEnv = process.env.TRUST_PROXY;
+const allowedOrigins = parseAllowedOrigins(process.env.ALLOWED_ORIGINS);
+const cspHeaderValue = buildContentSecurityPolicy(allowedOrigins);
+
+const MAX_CONNECTIONS_PER_IP = Math.max(1, Number(process.env.MAX_CONNECTIONS_PER_IP) || 30);
+const RATE_LIMIT_WINDOW_MS = 5000;
+const RATE_LIMIT_MAX_EVENTS = 45;
+const ROOM_CREATE_WINDOW_MS = 60_000;
+const ROOM_CREATE_MAX_PER_IP = Math.max(1, Number(process.env.MAX_ROOM_CREATIONS_PER_IP) || 20);
 
 const app = express();
 app.disable('x-powered-by');
-app.use(cors({ origin: allowedOrigins }));
+
+// Security headers for all HTTP responses
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Content-Security-Policy', cspHeaderValue);
+
+  const isHttps =
+    req.secure ||
+    (shouldTrustProxy(req.socket?.remoteAddress, trustProxyEnv) &&
+      req.headers['x-forwarded-proto'] === 'https');
+  if (isHttps) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+app.use(
+  cors((req, callback) => {
+    const allowed = isOriginAllowed(req.headers.origin, {
+      allowedOrigins,
+      requestHost: getEffectiveHost(req, trustProxyEnv),
+      isProduction,
+    });
+    callback(null, { origin: allowed, methods: ['GET', 'POST'] });
+  })
+);
 app.use(express.json({ limit: '16kb' }));
 
 const server = http.createServer(app);
 const io = new Server(server, {
   maxHttpBufferSize: 16 * 1024, // 16 KB max frame size
   cors: {
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      callback(
+        null,
+        isOriginAllowed(origin, {
+          allowedOrigins,
+          isProduction,
+        })
+      );
+    },
     methods: ['GET', 'POST'],
+  },
+  allowRequest: (req, callback) => {
+    const allowed = isOriginAllowed(req.headers.origin, {
+      allowedOrigins,
+      requestHost: getEffectiveHost(req, trustProxyEnv),
+      isProduction,
+    });
+    if (!allowed) {
+      callback('Origin not allowed', false);
+      return;
+    }
+    callback(null, true);
   },
 });
 
 const rooms = new Map<string, InternalRoom>();
 const socketToRoom = new Map<string, string>();
 const roomCleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const socketRateLimits = new Map<string, { count: number; resetAt: number }>();
+const activeSocketsByIp = new Map<string, Set<string>>();
 
-const RATE_LIMIT_WINDOW_MS = 5000;
-const RATE_LIMIT_MAX_EVENTS = 45;
+const socketEventLimiter = new FixedWindowRateLimiter(RATE_LIMIT_WINDOW_MS, RATE_LIMIT_MAX_EVENTS);
+const roomCreationLimiter = new FixedWindowRateLimiter(ROOM_CREATE_WINDOW_MS, ROOM_CREATE_MAX_PER_IP);
 
-function isSocketRateLimited(socketId: string): boolean {
+// Periodically prune expired rate-limit entries so maps never grow unbounded
+const rateLimitSweepTimer = setInterval(() => {
   const now = Date.now();
-  const entry = socketRateLimits.get(socketId);
-  if (!entry || now >= entry.resetAt) {
-    socketRateLimits.set(socketId, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > RATE_LIMIT_MAX_EVENTS;
-}
+  socketEventLimiter.prune(now);
+  roomCreationLimiter.prune(now);
+}, 5 * 60 * 1000);
+rateLimitSweepTimer.unref();
 
 function evictEmptyRoomIfNeeded(): boolean {
   if (rooms.size < LIMITS.MAX_ROOMS) return true;
@@ -80,9 +142,15 @@ function evictEmptyRoomIfNeeded(): boolean {
 }
 
 function broadcastRoomState(room: InternalRoom) {
+  const projector = createRoomStateProjector(room);
+  if (room.isRevealed) {
+    // When revealed, every participant receives the exact same state payload
+    io.to(room.id).emit('room_state', projector.baseState);
+    return;
+  }
+
   room.users.forEach((_, socketId) => {
-    const state = sanitizeRoomState(room, socketId);
-    io.to(socketId).emit('room_state', state);
+    io.to(socketId).emit('room_state', projector.forRecipient(socketId));
   });
 }
 
@@ -123,21 +191,53 @@ function handleSocketLeaveRoom(socket: Socket) {
   }
 }
 
+// Enforce concurrent connection limit per IP before accepting Socket.IO sessions
+io.use((socket, next) => {
+  const clientIp = getClientIp(socket.request, trustProxyEnv);
+  const existing = activeSocketsByIp.get(clientIp);
+  if (existing && existing.size >= MAX_CONNECTIONS_PER_IP) {
+    next(new Error('too_many_connections'));
+    return;
+  }
+  next();
+});
+
 io.on('connection', (socket: Socket) => {
+  const clientIp = getClientIp(socket.request, trustProxyEnv);
+  let ipSockets = activeSocketsByIp.get(clientIp);
+  if (!ipSockets) {
+    ipSockets = new Set<string>();
+    activeSocketsByIp.set(clientIp, ipSockets);
+  }
+  if (ipSockets.size >= MAX_CONNECTIONS_PER_IP) {
+    socket.disconnect(true);
+    return;
+  }
+  ipSockets.add(socket.id);
+
   // Join Room
   socket.on('join_room', (payload: unknown) => {
-    if (isSocketRateLimited(socket.id)) {
-      socket.emit('room_join_error', { code: 'rate_limited', message: 'Demasiados intentos. Vuelve a probar en unos segundos.' });
+    if (socketEventLimiter.isLimited(socket.id)) {
+      socket.emit('room_join_error', {
+        code: 'rate_limited',
+        message: 'Demasiados intentos. Vuelve a probar en unos segundos.',
+      });
       return;
     }
     if (!isPlainObject(payload)) {
-      socket.emit('room_join_error', { code: 'invalid_payload', message: 'Los datos de acceso a la sala no son válidos.' });
+      socket.emit('room_join_error', {
+        code: 'invalid_payload',
+        message: 'Los datos de acceso a la sala no son válidos.',
+      });
       return;
     }
 
     const cleanRoomId = sanitizeRoomId(payload.roomId);
     if (!cleanRoomId) {
-      socket.emit('room_join_error', { code: 'invalid_room_id', message: 'El enlace o código de sala no es válido.' });
+      socket.emit('room_join_error', {
+        code: 'invalid_room_id',
+        message: 'El enlace o código de sala no es válido.',
+      });
       return;
     }
 
@@ -155,8 +255,18 @@ io.on('connection', (socket: Socket) => {
     }
 
     if (!room) {
+      if (roomCreationLimiter.isLimited(clientIp)) {
+        socket.emit('room_join_error', {
+          code: 'rate_limited',
+          message: 'Has creado demasiadas salas recientemente. Espera un minuto e inténtalo de nuevo.',
+        });
+        return;
+      }
       if (!evictEmptyRoomIfNeeded()) {
-        socket.emit('room_join_error', { code: 'room_limit', message: 'El servidor ha alcanzado el límite de salas. Prueba más tarde.' });
+        socket.emit('room_join_error', {
+          code: 'room_limit',
+          message: 'El servidor ha alcanzado el límite de salas. Prueba más tarde.',
+        });
         return;
       }
       room = createRoom(
@@ -178,7 +288,10 @@ io.on('connection', (socket: Socket) => {
     });
 
     if (!added) {
-      socket.emit('room_join_error', { code: 'room_full', message: 'Esta sala ha alcanzado el máximo de participantes.' });
+      socket.emit('room_join_error', {
+        code: 'room_full',
+        message: 'Esta sala ha alcanzado el máximo de participantes.',
+      });
       return;
     }
 
@@ -197,7 +310,7 @@ io.on('connection', (socket: Socket) => {
 
   // Cast vote
   socket.on('cast_vote', (payload: unknown) => {
-    if (isSocketRateLimited(socket.id) || !isPlainObject(payload)) return;
+    if (socketEventLimiter.isLimited(socket.id) || !isPlainObject(payload)) return;
     const room = getRoomForMemberSocket(socket.id);
     if (!room) return;
 
@@ -208,7 +321,7 @@ io.on('connection', (socket: Socket) => {
 
   // Reveal votes
   socket.on('reveal_votes', () => {
-    if (isSocketRateLimited(socket.id)) return;
+    if (socketEventLimiter.isLimited(socket.id)) return;
     const room = getRoomForMemberSocket(socket.id);
     if (!room || room.isRevealed) return;
 
@@ -218,7 +331,7 @@ io.on('connection', (socket: Socket) => {
 
   // Reset votes for next round
   socket.on('reset_votes', () => {
-    if (isSocketRateLimited(socket.id)) return;
+    if (socketEventLimiter.isLimited(socket.id)) return;
     const room = getRoomForMemberSocket(socket.id);
     if (!room) return;
 
@@ -228,7 +341,7 @@ io.on('connection', (socket: Socket) => {
 
   // Update story / topic
   socket.on('update_story', (payload: unknown) => {
-    if (isSocketRateLimited(socket.id) || !isPlainObject(payload)) return;
+    if (socketEventLimiter.isLimited(socket.id) || !isPlainObject(payload)) return;
     const room = getRoomForMemberSocket(socket.id);
     if (!room) return;
 
@@ -239,7 +352,7 @@ io.on('connection', (socket: Socket) => {
 
   // Change deck type
   socket.on('change_deck', (payload: unknown) => {
-    if (isSocketRateLimited(socket.id) || !isPlainObject(payload)) return;
+    if (socketEventLimiter.isLimited(socket.id) || !isPlainObject(payload)) return;
     const room = getRoomForMemberSocket(socket.id);
     if (!room) return;
 
@@ -250,7 +363,7 @@ io.on('connection', (socket: Socket) => {
 
   // Toggle spectator mode
   socket.on('toggle_spectator', (payload: unknown) => {
-    if (isSocketRateLimited(socket.id) || !isPlainObject(payload)) return;
+    if (socketEventLimiter.isLimited(socket.id) || !isPlainObject(payload)) return;
     const room = getRoomForMemberSocket(socket.id);
     if (!room) return;
 
@@ -261,7 +374,7 @@ io.on('connection', (socket: Socket) => {
 
   // Change user name / avatar color
   socket.on('change_name', (payload: unknown) => {
-    if (isSocketRateLimited(socket.id) || !isPlainObject(payload)) return;
+    if (socketEventLimiter.isLimited(socket.id) || !isPlainObject(payload)) return;
     const room = getRoomForMemberSocket(socket.id);
     if (!room) return;
 
@@ -277,7 +390,14 @@ io.on('connection', (socket: Socket) => {
 
   // Disconnect
   socket.on('disconnect', () => {
-    socketRateLimits.delete(socket.id);
+    socketEventLimiter.delete(socket.id);
+    const tracked = activeSocketsByIp.get(clientIp);
+    if (tracked) {
+      tracked.delete(socket.id);
+      if (tracked.size === 0) {
+        activeSocketsByIp.delete(clientIp);
+      }
+    }
     handleSocketLeaveRoom(socket);
   });
 });
@@ -286,9 +406,13 @@ io.on('connection', (socket: Socket) => {
 app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
-    roomsCount: rooms.size,
     timestamp: new Date().toISOString(),
   });
+});
+
+// Return JSON 404 for unknown API routes instead of falling through to SPA HTML
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'Not found' });
 });
 
 // Serve frontend in production
@@ -297,10 +421,15 @@ const distPath = process.env.STATIC_DIR
   : path.resolve(__dirname, '../dist');
 app.use(express.static(distPath));
 app.use((_req, res) => {
-  res.sendFile(path.join(distPath, 'index.html'));
+  res.sendFile(path.join(distPath, 'index.html'), (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ error: 'Not found' });
+    }
+  });
 });
 
 const PORT = Number(process.env.PORT) || 3001;
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`> Servidor de Scrum Poker corriendo en http://localhost:${PORT}`);
+const HOST = process.env.HOST || (isProduction ? '127.0.0.1' : '0.0.0.0');
+server.listen(PORT, HOST, () => {
+  console.log(`> Servidor de Scrum Poker corriendo en http://${HOST}:${PORT}`);
 });

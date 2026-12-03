@@ -13,7 +13,7 @@ interface CardDeckProps {
   onToggleSpectator: (isSpectator: boolean) => void;
 }
 
-export const CardDeck: React.FC<CardDeckProps> = ({
+export const CardDeck: React.FC<CardDeckProps> = React.memo(({
   deckType,
   selectedCard,
   isRevealed,
@@ -158,4 +158,4 @@ export const CardDeck: React.FC<CardDeckProps> = ({
       </div>
     </div>
   );
-};
+});

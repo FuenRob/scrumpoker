@@ -13,7 +13,7 @@ interface PokerTableProps {
   onResetVotes: () => void;
 }
 
-export const PokerTable: React.FC<PokerTableProps> = ({
+export const PokerTable: React.FC<PokerTableProps> = React.memo(({
   roomState,
   currentUserId,
   currentUserName,
@@ -79,7 +79,7 @@ export const PokerTable: React.FC<PokerTableProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col items-center gap-2.5 animate-in fade-in duration-200">
+              <div className="flex flex-col items-center gap-2.5 animate-fade-in">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[11px] font-medium text-zinc-700 dark:text-zinc-300">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 stroke-[1.8]" />
                   <span>Cartas desveladas</span>
@@ -159,7 +159,7 @@ export const PokerTable: React.FC<PokerTableProps> = ({
                         /* Voted but HIDDEN: Identical dimensions and 1px border */
                         isCurrentPlayer ? (
                           /* Current Player: Face-up to user with lock */
-                          <div className="w-full h-full rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 flex flex-col items-center justify-between p-2 sm:p-2.5 shadow-sm animate-in zoom-in-95 duration-150">
+                          <div className="w-full h-full rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-zinc-900 dark:text-zinc-100 flex flex-col items-center justify-between p-2 sm:p-2.5 shadow-sm animate-zoom-in">
                             <div className="w-full flex justify-between items-center text-[10px] font-bold text-zinc-400 dark:text-zinc-500">
                               <span>
                                 {displayVote === '🦀' ? (
@@ -207,7 +207,7 @@ export const PokerTable: React.FC<PokerTableProps> = ({
                         )
                       ) : (
                         /* Revealed for ALL players */
-                        <div className="w-full h-full rounded-2xl bg-white text-zinc-950 border border-zinc-200 shadow-sm flex flex-col items-center justify-between p-2 sm:p-2.5 animate-in flip-in-y duration-300">
+                        <div className="w-full h-full rounded-2xl bg-white text-zinc-950 border border-zinc-200 shadow-sm flex flex-col items-center justify-between p-2 sm:p-2.5 animate-zoom-in">
                           <div className="w-full flex justify-start text-[10px] font-bold text-zinc-500">
                             {displayVote === '🦀' ? (
                               <CrabIcon className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
@@ -288,4 +288,4 @@ export const PokerTable: React.FC<PokerTableProps> = ({
       </div>
     </div>
   );
-};
+});

@@ -19,19 +19,27 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
 }
 
 export function generateSecureId(length = 8, alphabet = 'abcdefghjkmnpqrstuvwxyz23456789'): string {
-  const bytes = new Uint8Array(length);
-  if (typeof globalThis.crypto !== 'undefined' && globalThis.crypto.getRandomValues) {
-    globalThis.crypto.getRandomValues(bytes);
+  const alphabetLength = alphabet.length;
+  const maxValidByte = Math.floor(256 / alphabetLength) * alphabetLength;
+  const hasCrypto = typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function';
+
+  let result = '';
+  if (hasCrypto) {
+    const buffer = new Uint8Array(Math.max(length * 2, 16));
+    while (result.length < length) {
+      globalThis.crypto.getRandomValues(buffer);
+      for (let i = 0; i < buffer.length && result.length < length; i++) {
+        if (buffer[i] < maxValidByte) {
+          result += alphabet.charAt(buffer[i] % alphabetLength);
+        }
+      }
+    }
   } else {
     for (let i = 0; i < length; i++) {
-      bytes[i] = Math.floor(Math.random() * 256);
+      result += alphabet.charAt(Math.floor(Math.random() * alphabetLength));
     }
   }
 
-  let result = '';
-  for (let i = 0; i < length; i++) {
-    result += alphabet.charAt(bytes[i] % alphabet.length);
-  }
   return result;
 }
 

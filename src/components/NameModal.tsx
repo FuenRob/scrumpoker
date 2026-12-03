@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { User, Eye, Check } from 'lucide-react';
 import { AVATAR_COLORS } from '../utils/stats';
 
@@ -28,6 +28,17 @@ export const NameModal: React.FC<NameModalProps> = ({
   const [isSpectator, setIsSpectator] = useState(initialIsSpectator);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    if (!isOpen || !isClosable || !onClose) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isClosable, onClose]);
+
   if (!isOpen) return null;
 
   const isFirstTime = !initialName;
@@ -48,10 +59,21 @@ export const NameModal: React.FC<NameModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/40 dark:bg-zinc-950/80 backdrop-blur-sm font-sans transition-colors duration-150">
-      <div className="w-full max-w-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 shadow-xl animate-in fade-in zoom-in-95 duration-150">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/40 dark:bg-zinc-950/80 backdrop-blur-sm font-sans transition-colors duration-150"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="name-modal-title"
+      onClick={() => {
+        if (isClosable && onClose) onClose();
+      }}
+    >
+      <div
+        className="w-full max-w-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 shadow-xl animate-zoom-in"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="mb-5">
-          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+          <h2 id="name-modal-title" className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
             {isInvited
               ? '¡Te han invitado a una sala!'
               : isFirstTime
@@ -78,11 +100,12 @@ export const NameModal: React.FC<NameModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Name input */}
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <label htmlFor="profile-name-input" className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
               Tu nombre o alias <span className="text-rose-500 dark:text-rose-400">*</span>
             </label>
             <div className="relative">
               <input
+                id="profile-name-input"
                 type="text"
                 autoFocus
                 value={name}
@@ -110,7 +133,9 @@ export const NameModal: React.FC<NameModalProps> = ({
                   type="button"
                   onClick={() => setColor(c)}
                   style={{ backgroundColor: c }}
-                  className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${
+                  aria-label={`Seleccionar color ${c}`}
+                  aria-pressed={color === c}
+                  className={`w-6 h-6 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                     color === c ? 'ring-2 ring-zinc-900 dark:ring-white scale-110' : 'opacity-80 hover:opacity-100'
                   }`}
                 >

@@ -5,17 +5,8 @@ interface CrabIconProps {
   size?: number | string;
 }
 
-export const CrabIcon: React.FC<CrabIconProps> = ({ className = 'w-6 h-6', size }) => {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 36 36"
-      width={size}
-      height={size}
-      className={`shrink-0 select-none ${className}`}
-      fill="none"
-      aria-label="Cangrejo naranja"
-    >
+export const CrabIconPaths: React.FC = () => (
+  <>
       {/* Dark Orange Legs & Side Claws (#C2410C) */}
       <path
         fill="#C2410C"
@@ -73,6 +64,21 @@ export const CrabIcon: React.FC<CrabIconProps> = ({ className = 'w-6 h-6', size 
         fill="#FDBA74"
         d="M10.793 24.433c0-.414 1.782 2.25 7.207 2.25s7.208-2.664 7.208-2.25c0 .414-2.244 3.75-7.208 3.75s-7.207-3.336-7.207-3.75z"
       />
+  </>
+);
+
+export const CrabIcon: React.FC<CrabIconProps> = ({ className = 'w-6 h-6', size }) => {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 36 36"
+      width={size}
+      height={size}
+      className={`shrink-0 select-none ${className}`}
+      fill="none"
+      aria-label="Cangrejo naranja"
+    >
+      <CrabIconPaths />
     </svg>
   );
 };

@@ -8,6 +8,7 @@ import {
 import { DECKS, type DeckType } from '../types';
 import type { Theme } from '../hooks/useTheme';
 import { generateRoomId } from '../utils/stats';
+import { STORAGE_KEYS } from '../utils/storage';
 import { CrabIcon } from './CrabIcon';
 import type { LegalTab } from './LegalModal';
 import { PreFooter } from './PreFooter';
@@ -54,7 +55,7 @@ export const Lobby: React.FC<LobbyProps> = ({
 
   const recentRooms: string[] = React.useMemo(() => {
     try {
-      return JSON.parse(localStorage.getItem('scrumpoker_recent_rooms') || '[]');
+      return JSON.parse(localStorage.getItem(STORAGE_KEYS.RECENT_ROOMS) || '[]');
     } catch {
       return [];
     }
@@ -100,13 +101,15 @@ export const Lobby: React.FC<LobbyProps> = ({
       {/* Top minimalist header */}
       <header className="max-w-5xl w-full mx-auto px-6 py-6 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-900">
         <div className="flex items-center gap-2.5">
-          <div
+          <button
+            type="button"
             onClick={handleLogoBadgeClick}
             className="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-800 dark:text-zinc-200 select-none cursor-pointer hover:scale-105 active:scale-95 transition-transform"
             title={crabMode ? '🦀 Modo cangrejo activo' : 'Scrum Poker'}
+            aria-label={crabMode ? 'Scrum Poker (modo cangrejo activo)' : 'Logo Scrum Poker'}
           >
             {crabMode ? <CrabIcon className="w-5 h-5" /> : '♠'}
-          </div>
+          </button>
           <span className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
             Scrum Poker
           </span>
@@ -115,8 +118,10 @@ export const Lobby: React.FC<LobbyProps> = ({
         <div className="flex items-center gap-2">
           {/* Theme Toggle Button */}
           <button
+            type="button"
             onClick={onToggleTheme}
             title={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+            aria-label={theme === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
             className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200 border border-zinc-200 dark:border-zinc-800 transition-colors cursor-pointer"
           >
             {theme === 'dark' ? (
@@ -165,10 +170,11 @@ export const Lobby: React.FC<LobbyProps> = ({
 
               <form onSubmit={handleCreate} className="space-y-4">
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                  <label htmlFor="lobby-room-name" className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
                     Nombre de la sala
                   </label>
                   <input
+                    id="lobby-room-name"
                     type="text"
                     value={roomName}
                     onChange={(e) => setRoomName(e.target.value)}
@@ -178,11 +184,12 @@ export const Lobby: React.FC<LobbyProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                  <label htmlFor="lobby-deck-type" className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
                     Baraja de estimación
                   </label>
                   <div className="relative">
                     <select
+                      id="lobby-deck-type"
                       value={deckType}
                       onChange={(e) => setDeckType(e.target.value as DeckType)}
                       className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm text-zinc-900 dark:text-zinc-200 appearance-none focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 cursor-pointer"
@@ -218,10 +225,11 @@ export const Lobby: React.FC<LobbyProps> = ({
 
               <form onSubmit={handleJoin} className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                  <label htmlFor="lobby-join-input" className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
                     Código o enlace
                   </label>
                   <input
+                    id="lobby-join-input"
                     type="text"
                     value={joinInput}
                     onChange={(e) => {
@@ -283,10 +291,7 @@ export const Lobby: React.FC<LobbyProps> = ({
       </main>
 
       {/* Prefooter con Información Legal y Transparencia */}
-      <PreFooter
-        onOpenLegal={onOpenLegal || (() => {})}
-        crabMode={crabMode}
-      />
+      <PreFooter onOpenLegal={onOpenLegal || (() => {})} />
     </div>
   );
 };

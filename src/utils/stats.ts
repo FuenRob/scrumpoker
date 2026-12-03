@@ -18,8 +18,8 @@ export function calculateVoteStats(participants: VoteableUser[]): VoteStats {
   for (const p of activeVotes) {
     if (!p.vote) continue;
     distribution[p.vote] = (distribution[p.vote] || 0) + 1;
-    const num = parseFloat(p.vote);
-    if (!isNaN(num) && p.vote !== '?' && p.vote !== '☕' && p.vote !== '🦀') {
+    const num = Number(p.vote);
+    if (Number.isFinite(num) && p.vote.trim() !== '') {
       numericValues.push(num);
     }
   }

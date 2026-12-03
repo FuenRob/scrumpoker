@@ -4,6 +4,60 @@ async function testPokerFlow() {
   console.log('--- Testing Scrum Poker Real-Time WebSocket Flow ---');
   const serverUrl = process.env.SERVER_URL || 'http://localhost:3001';
 
+  // Verify HTTP security headers, clean health payload, and JSON 404 on unknown /api routes
+  const healthRes = await fetch(`${serverUrl}/api/health`);
+  if (!healthRes.ok) {
+    throw new Error(`Expected /api/health to succeed, got ${healthRes.status}`);
+  }
+  const healthBody = await healthRes.json();
+  if (healthBody.status !== 'ok' || 'roomsCount' in healthBody) {
+    throw new Error(`Unexpected /api/health body: ${JSON.stringify(healthBody)}`);
+  }
+  if (healthRes.headers.get('x-content-type-options') !== 'nosniff') {
+    throw new Error('Missing X-Content-Type-Options: nosniff header');
+  }
+  if (healthRes.headers.get('x-frame-options') !== 'DENY') {
+    throw new Error('Missing X-Frame-Options: DENY header');
+  }
+  if (healthRes.headers.get('referrer-policy') !== 'no-referrer') {
+    throw new Error('Missing Referrer-Policy: no-referrer header');
+  }
+  if (!healthRes.headers.get('content-security-policy')?.includes("script-src 'self'")) {
+    throw new Error('Missing or weak Content-Security-Policy header');
+  }
+  if (healthRes.headers.get('x-powered-by')) {
+    throw new Error('X-Powered-By header should be disabled');
+  }
+
+  const missingApiRes = await fetch(`${serverUrl}/api/does-not-exist`);
+  if (missingApiRes.status !== 404) {
+    throw new Error(`Expected 404 for unknown /api route, got ${missingApiRes.status}`);
+  }
+  console.log('✓ HTTP security headers, clean /api/health, and /api 404 verified');
+
+  // Verify cross-origin WebSocket / Socket.IO handshakes from untrusted origins are rejected
+  await new Promise((resolve, reject) => {
+    const evilSocket = io(serverUrl, {
+      reconnection: false,
+      extraHeaders: { origin: 'https://evil.example' },
+    });
+    const timer = setTimeout(() => {
+      evilSocket.disconnect();
+      reject(new Error('Timed out waiting for untrusted origin rejection'));
+    }, 5000);
+    evilSocket.on('connect', () => {
+      clearTimeout(timer);
+      evilSocket.disconnect();
+      reject(new Error('Security flaw: Untrusted cross-origin socket was allowed to connect!'));
+    });
+    evilSocket.on('connect_error', () => {
+      clearTimeout(timer);
+      evilSocket.disconnect();
+      resolve();
+    });
+  });
+  console.log('✓ Untrusted cross-origin Socket.IO handshake rejected');
+
   const socket1 = io(serverUrl);
   const socket2 = io(serverUrl);
 

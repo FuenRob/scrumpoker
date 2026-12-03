@@ -1,84 +1,111 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useScrumPoker } from './hooks/useScrumPoker';
 import { useTheme } from './hooks/useTheme';
 import { getStoredUserName, getStoredCrabMode, setStoredCrabMode } from './utils/storage';
+import { generateSecureId } from './utils/validation';
 import { Lobby } from './components/Lobby';
 import { Header } from './components/Header';
 import { PokerTable } from './components/PokerTable';
 import { CardDeck } from './components/CardDeck';
-import { StatsPanel } from './components/StatsPanel';
-import { HistoryDrawer } from './components/HistoryDrawer';
-import { NameModal } from './components/NameModal';
-import { LegalModal, type LegalTab } from './components/LegalModal';
 import { Toast, type ToastMessage } from './components/Toast';
-import { CrabSwarm } from './components/CrabSwarm';
+import type { LegalTab } from './components/LegalModal';
 import type { DeckType } from './types';
+
+const StatsPanel = lazy(() =>
+  import('./components/StatsPanel').then((m) => ({ default: m.StatsPanel }))
+);
+const HistoryDrawer = lazy(() =>
+  import('./components/HistoryDrawer').then((m) => ({ default: m.HistoryDrawer }))
+);
+const NameModal = lazy(() =>
+  import('./components/NameModal').then((m) => ({ default: m.NameModal }))
+);
+const LegalModal = lazy(() =>
+  import('./components/LegalModal').then((m) => ({ default: m.LegalModal }))
+);
+const CrabSwarm = lazy(() =>
+  import('./components/CrabSwarm').then((m) => ({ default: m.CrabSwarm }))
+);
+
+// Extract roomId from URL (?room=xyz or hash /#/room/xyz)
+function getRoomIdFromUrl(): string | null {
+  const params = new URLSearchParams(window.location.search);
+  const queryRoom = params.get('room');
+  if (queryRoom) return queryRoom.toLowerCase();
+
+  const hash = window.location.hash;
+  if (hash.includes('/room/')) {
+    return hash.split('/room/')[1].split('?')[0].toLowerCase();
+  }
+  return null;
+}
+
+function getLegalTabFromUrl(): LegalTab | null {
+  if (typeof window === 'undefined') return null;
+  const hash = window.location.hash.toLowerCase();
+  const params = new URLSearchParams(window.location.search);
+  const legalParam = params.get('legal')?.toLowerCase();
+
+  if (legalParam === 'privacy' || legalParam === 'privacidad') return 'privacy';
+  if (legalParam === 'cookies') return 'cookies';
+  if (legalParam === 'terms' || legalParam === 'terminos') return 'terms';
+  if (legalParam === 'notice' || legalParam === 'aviso' || legalParam === 'legal') return 'notice';
+
+  if (hash.includes('privacidad') || hash.includes('privacy')) return 'privacy';
+  if (hash.includes('cookies') || hash.includes('cookie')) return 'cookies';
+  if (hash.includes('terminos') || hash.includes('terms')) return 'terms';
+  if (hash.includes('aviso') || hash.includes('legal-notice') || hash.includes('aviso-legal')) return 'notice';
+
+  return null;
+}
 
 export function App() {
   const { theme, toggleTheme } = useTheme();
-  // Extract roomId from URL (?room=xyz or hash /#/room/xyz)
-  const getRoomIdFromUrl = (): string | null => {
-    const params = new URLSearchParams(window.location.search);
-    const queryRoom = params.get('room');
-    if (queryRoom) return queryRoom.toLowerCase();
-
-    const hash = window.location.hash;
-    if (hash.includes('/room/')) {
-      return hash.split('/room/')[1].split('?')[0].toLowerCase();
-    }
-    return null;
-  };
-
-  const getLegalTabFromUrl = (): LegalTab | null => {
-    if (typeof window === 'undefined') return null;
-    const hash = window.location.hash.toLowerCase();
-    const params = new URLSearchParams(window.location.search);
-    const legalParam = params.get('legal')?.toLowerCase();
-
-    if (legalParam === 'privacy' || legalParam === 'privacidad') return 'privacy';
-    if (legalParam === 'cookies') return 'cookies';
-    if (legalParam === 'terms' || legalParam === 'terminos') return 'terms';
-    if (legalParam === 'notice' || legalParam === 'aviso' || legalParam === 'legal') return 'notice';
-
-    if (hash.includes('privacidad') || hash.includes('privacy')) return 'privacy';
-    if (hash.includes('cookies') || hash.includes('cookie')) return 'cookies';
-    if (hash.includes('terminos') || hash.includes('terms')) return 'terms';
-    if (hash.includes('aviso') || hash.includes('legal-notice') || hash.includes('aviso-legal')) return 'notice';
-
-    return null;
-  };
-
   const [urlRoomId, setUrlRoomId] = useState<string | null>(getRoomIdFromUrl);
   const [legalTab, setLegalTab] = useState<LegalTab | null>(getLegalTabFromUrl);
   const [isNameModalOpen, setIsNameModalOpen] = useState<boolean>(() => !getStoredUserName());
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [crabMode, setCrabMode] = useState<boolean>(getStoredCrabMode);
+  const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   const addToast = useCallback((type: 'success' | 'error' | 'info', text: string) => {
-    const id = `toast_${Date.now()}_${Math.random()}`;
+    const id = `toast_${Date.now()}_${generateSecureId(4)}`;
     setToasts((prev) => [...prev, { id, type, text }]);
-    setTimeout(() => {
+    const timer = setTimeout(() => {
+      toastTimersRef.current.delete(id);
       setToasts((prev) => prev.filter((t) => t.id !== id));
     }, 3500);
+    toastTimersRef.current.set(id, timer);
   }, []);
 
   const toggleCrabMode = useCallback(() => {
-    setCrabMode((prev) => {
-      const next = !prev;
-      setStoredCrabMode(next);
-      if (next) {
-        addToast('success', '🦀 ¡Modo cangrejo activado! Tu carta de café ahora es un cangrejo.');
-      } else {
-        addToast('info', '☕ Modo cangrejo desactivado. Has vuelto al café tradicional.');
-      }
-      return next;
-    });
-  }, [addToast]);
+    const next = !crabMode;
+    setCrabMode(next);
+    setStoredCrabMode(next);
+    if (next) {
+      addToast('success', '🦀 ¡Modo cangrejo activado! Tu carta de café ahora es un cangrejo.');
+    } else {
+      addToast('info', '☕ Modo cangrejo desactivado. Has vuelto al café tradicional.');
+    }
+  }, [crabMode, addToast]);
 
-  const removeToast = (id: string) => {
+  const removeToast = useCallback((id: string) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer) {
+      clearTimeout(timer);
+      toastTimersRef.current.delete(id);
+    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  }, []);
 
   const {
     roomId,
@@ -102,6 +129,7 @@ export function App() {
     toggleSpectator,
     saveUserName,
     addDemoBots,
+    resetLocalProfile,
     isSimulated,
     showCrabSwarm,
     closeCrabSwarm,
@@ -126,7 +154,8 @@ export function App() {
   // If user arrives directly via a shared link and already has a name, enter immediately
   useEffect(() => {
     if (
-      urlRoomId && userName &&
+      urlRoomId &&
+      userName &&
       (roomId !== urlRoomId || (!roomState && !isJoining && !joinError))
     ) {
       joinRoom(urlRoomId);
@@ -145,74 +174,96 @@ export function App() {
     }
   }, []);
 
-  const handleCreateRoom = (newRoomId: string, roomName: string, deckType: DeckType) => {
-    if (!userName) {
-      setUrlRoomId(newRoomId);
-      setIsNameModalOpen(true);
-      return;
-    }
-    updateUrl(newRoomId);
-    joinRoom(newRoomId, roomName, deckType);
-    addToast('success', '¡Sala privada creada! Comparte el enlace con tu equipo.');
-  };
+  const handleOpenHistory = useCallback(() => setIsHistoryOpen(true), []);
+  const handleCloseHistory = useCallback(() => setIsHistoryOpen(false), []);
+  const handleOpenProfile = useCallback(() => setIsNameModalOpen(true), []);
+  const handleCloseNameModal = useCallback(() => setIsNameModalOpen(false), []);
+  const handleOpenLegal = useCallback((tab: LegalTab) => setLegalTab(tab), []);
+  const handleCloseLegal = useCallback(() => setLegalTab(null), []);
 
-  const handleJoinRoom = (targetRoomId: string) => {
-    if (!userName) {
-      setUrlRoomId(targetRoomId);
-      setIsNameModalOpen(true);
-      return;
-    }
-    updateUrl(targetRoomId);
-    joinRoom(targetRoomId);
-  };
+  const handleCreateRoom = useCallback(
+    (newRoomId: string, roomName: string, deckType: DeckType) => {
+      if (!userName) {
+        setUrlRoomId(newRoomId);
+        setIsNameModalOpen(true);
+        return;
+      }
+      updateUrl(newRoomId);
+      joinRoom(newRoomId, roomName, deckType);
+      addToast('success', '¡Sala privada creada! Comparte el enlace con tu equipo.');
+    },
+    [userName, updateUrl, joinRoom, addToast]
+  );
 
-  const handleLeaveRoom = () => {
+  const handleJoinRoom = useCallback(
+    (targetRoomId: string) => {
+      if (!userName) {
+        setUrlRoomId(targetRoomId);
+        setIsNameModalOpen(true);
+        return;
+      }
+      updateUrl(targetRoomId);
+      joinRoom(targetRoomId);
+    },
+    [userName, updateUrl, joinRoom]
+  );
+
+  const handleLeaveRoom = useCallback(() => {
     updateUrl(null);
     leaveRoom();
     setUrlRoomId(null);
     addToast('info', 'Has salido de la sala.');
-  };
+  }, [updateUrl, leaveRoom, addToast]);
 
-  const handleCopyLink = () => {
+  const handleCopyLink = useCallback(() => {
     if (!roomId) return;
     const shareUrl = `${window.location.origin}${window.location.pathname}?room=${roomId}`;
-    navigator.clipboard.writeText(shareUrl).then(() => {
-      addToast('success', '¡Enlace copiado al portapapeles! Compártelo con tu equipo.');
-    }).catch(() => {
-      addToast('info', `Enlace de la sala: ${shareUrl}`);
-    });
-  };
+    navigator.clipboard
+      .writeText(shareUrl)
+      .then(() => {
+        addToast('success', '¡Enlace copiado al portapapeles! Compártelo con tu equipo.');
+      })
+      .catch(() => {
+        addToast('info', `Enlace de la sala: ${shareUrl}`);
+      });
+  }, [roomId, addToast]);
 
-  const handleSaveProfile = (name: string, color: string, spectator: boolean) => {
-    saveUserName(name, color, spectator);
-    setIsNameModalOpen(false);
-    addToast('success', `Perfil actualizado: ¡Hola, ${name}!`);
+  const handleSaveProfile = useCallback(
+    (name: string, color: string, spectator: boolean) => {
+      saveUserName(name, color, spectator);
+      setIsNameModalOpen(false);
+      addToast('success', `Perfil actualizado: ¡Hola, ${name}!`);
 
-    // If joining a room via link or pending room, join immediately "de golpe"
-    const targetRoom = urlRoomId || roomId;
-    if (targetRoom) {
-      updateUrl(targetRoom);
-      joinRoom(targetRoom, undefined, undefined, name);
-    }
-  };
+      // If joining a room via link or pending room, join immediately "de golpe"
+      const targetRoom = urlRoomId || roomId;
+      if (targetRoom) {
+        updateUrl(targetRoom);
+        joinRoom(targetRoom, undefined, undefined, name);
+      }
+    },
+    [saveUserName, addToast, urlRoomId, roomId, updateUrl, joinRoom]
+  );
 
-  const handleDemoWithBots = () => {
+  const handleAddBotsInRoom = useCallback(() => {
+    addDemoBots();
+  }, [addDemoBots]);
+
+  const handleDemoWithBots = useCallback(() => {
+    const effectiveName = userName || 'Tú (Scrum Master)';
     if (!userName) {
-      saveUserName('Tú (Scrum Master)', '#6366f1', false);
+      saveUserName(effectiveName, '#6366f1', false);
     }
-    const demoId = 'demo-' + Math.random().toString(36).substring(2, 6);
+    const demoId = `demo-${generateSecureId(4)}`;
     updateUrl(demoId);
-    joinRoom(demoId, 'Sprint 42 - Sala de Demostración');
-    setTimeout(() => {
-      addDemoBots();
-      addToast('info', '¡Modo de demostración activado con 3 compañeros bots!');
-    }, 200);
-  };
+    addDemoBots(demoId, effectiveName);
+    addToast('info', '¡Modo de demostración activado con 3 compañeros bots!');
+  }, [userName, saveUserName, updateUrl, addDemoBots, addToast]);
 
-  const handleDataCleared = () => {
+  const handleDataCleared = useCallback(() => {
+    resetLocalProfile();
     setIsNameModalOpen(true);
     addToast('info', 'Se han restablecido y eliminado todos los datos de almacenamiento local.');
-  };
+  }, [resetLocalProfile, addToast]);
 
   const isActiveRoom = Boolean(roomId && roomState);
 
@@ -232,15 +283,15 @@ export function App() {
             crabMode={crabMode}
             onToggleTheme={toggleTheme}
             onCopyLink={handleCopyLink}
-            onOpenHistory={() => setIsHistoryOpen(true)}
-            onOpenProfile={() => setIsNameModalOpen(true)}
+            onOpenHistory={handleOpenHistory}
+            onOpenProfile={handleOpenProfile}
             onLeaveRoom={handleLeaveRoom}
             onChangeDeck={changeDeck}
             onUpdateStory={updateStory}
-            onAddBots={addDemoBots}
+            onAddBots={handleAddBotsInRoom}
             isSimulated={isSimulated}
             onToggleCrabMode={toggleCrabMode}
-            onOpenLegal={(tab) => setLegalTab(tab)}
+            onOpenLegal={handleOpenLegal}
           />
 
           {/* Main Content Area */}
@@ -261,7 +312,9 @@ export function App() {
 
             {/* Stats Panel (when revealed) */}
             {roomState.isRevealed && (
-              <StatsPanel participants={roomState.participants} />
+              <Suspense fallback={null}>
+                <StatsPanel participants={roomState.participants} />
+              </Suspense>
             )}
           </main>
 
@@ -277,11 +330,15 @@ export function App() {
           />
 
           {/* History Drawer */}
-          <HistoryDrawer
-            isOpen={isHistoryOpen}
-            history={roomState.history}
-            onClose={() => setIsHistoryOpen(false)}
-          />
+          {isHistoryOpen && (
+            <Suspense fallback={null}>
+              <HistoryDrawer
+                isOpen={isHistoryOpen}
+                history={roomState.history}
+                onClose={handleCloseHistory}
+              />
+            </Suspense>
+          )}
         </div>
       ) : roomId && userName && !isNameModalOpen ? (
         <div className="min-h-screen flex items-center justify-center bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 p-6">
@@ -320,41 +377,46 @@ export function App() {
           theme={theme}
           crabMode={crabMode}
           onToggleTheme={toggleTheme}
-          onOpenNameModal={() => setIsNameModalOpen(true)}
+          onOpenNameModal={handleOpenProfile}
           onToggleCrabMode={toggleCrabMode}
-          onOpenLegal={(tab) => setLegalTab(tab)}
+          onOpenLegal={handleOpenLegal}
         />
       )}
 
       {/* Name Modal */}
       {isNameModalOpen && (
-        <NameModal
-          isOpen={isNameModalOpen}
-          initialName={userName}
-          initialColor={avatarColor}
-          initialIsSpectator={isSpectator}
-          isClosable={!!userName}
-          targetRoomId={urlRoomId || (!roomState ? roomId : null)}
-          onSave={handleSaveProfile}
-          onClose={() => setIsNameModalOpen(false)}
-        />
+        <Suspense fallback={null}>
+          <NameModal
+            isOpen={isNameModalOpen}
+            initialName={userName}
+            initialColor={avatarColor}
+            initialIsSpectator={isSpectator}
+            isClosable={!!userName}
+            targetRoomId={urlRoomId || (!roomState ? roomId : null)}
+            onSave={handleSaveProfile}
+            onClose={handleCloseNameModal}
+          />
+        </Suspense>
       )}
 
       {/* Legal & Compliance Modal */}
       {legalTab && (
-        <LegalModal
-          isOpen={Boolean(legalTab)}
-          initialTab={legalTab}
-          onClose={() => setLegalTab(null)}
-          onDataCleared={handleDataCleared}
-        />
+        <Suspense fallback={null}>
+          <LegalModal
+            isOpen={Boolean(legalTab)}
+            initialTab={legalTab}
+            onClose={handleCloseLegal}
+            onDataCleared={handleDataCleared}
+          />
+        </Suspense>
       )}
 
       {/* Crab Easter Egg Swarm */}
-      <CrabSwarm
-        active={showCrabSwarm}
-        onComplete={closeCrabSwarm}
-      />
+      {showCrabSwarm && (
+        <Suspense fallback={null}>
+          <CrabSwarm active={showCrabSwarm} onComplete={closeCrabSwarm} />
+        </Suspense>
+      )}
 
       {/* Floating Toasts */}
       <Toast toasts={toasts} onDismiss={removeToast} />
