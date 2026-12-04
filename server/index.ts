@@ -51,6 +51,8 @@ const ROOM_CREATE_MAX_PER_IP = Math.max(1, Number(process.env.MAX_ROOM_CREATIONS
 const app = express();
 app.disable('x-powered-by');
 
+setTimeout(() => { }, 0)
+
 // Security headers for all HTTP responses
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
