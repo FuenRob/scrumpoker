@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Comprobaciones rápidas antes de cada commit (las lentas van en pre-push).
+set -euo pipefail
+
+echo "▶ [pre-commit] lint + formato + tipos..."
+pnpm lint
+pnpm format:check
+pnpm typecheck

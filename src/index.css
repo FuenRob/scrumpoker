@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -62,7 +62,8 @@ body {
 }
 
 @keyframes crab-scuttle {
-  0%, 100% {
+  0%,
+  100% {
     transform: translateY(0px) rotate(0deg);
   }
   25% {
@@ -161,4 +162,3 @@ body {
     animation: none;
   }
 }
-

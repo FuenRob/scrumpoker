@@ -2,14 +2,70 @@ import type { Participant, RoomState } from '../types';
 import { isParticipantSelf } from './stats';
 
 export const DEMO_BOT_POOL: Participant[] = [
-  { id: 'bot-1', name: 'Laura (Frontend)', avatarColor: '#ec4899', isSpectator: false, hasVoted: true, vote: '5' },
-  { id: 'bot-2', name: 'Marcos (Backend)', avatarColor: '#3b82f6', isSpectator: false, hasVoted: true, vote: '5' },
-  { id: 'bot-3', name: 'Elena (QA)', avatarColor: '#10b981', isSpectator: false, hasVoted: true, vote: '8' },
-  { id: 'bot-4', name: 'David (DevOps)', avatarColor: '#f59e0b', isSpectator: false, hasVoted: true, vote: '5' },
-  { id: 'bot-5', name: 'Sara (Product)', avatarColor: '#8b5cf6', isSpectator: false, hasVoted: true, vote: '8' },
-  { id: 'bot-6', name: 'Carlos (Mobile)', avatarColor: '#06b6d4', isSpectator: false, hasVoted: true, vote: '3' },
-  { id: 'bot-7', name: 'Ana (Design)', avatarColor: '#f43f5e', isSpectator: false, hasVoted: true, vote: '5' },
-  { id: 'bot-8', name: 'Javier (Data)', avatarColor: '#14b8a6', isSpectator: false, hasVoted: true, vote: '8' },
+  {
+    id: 'bot-1',
+    name: 'Laura (Frontend)',
+    avatarColor: '#ec4899',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '5',
+  },
+  {
+    id: 'bot-2',
+    name: 'Marcos (Backend)',
+    avatarColor: '#3b82f6',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '5',
+  },
+  {
+    id: 'bot-3',
+    name: 'Elena (QA)',
+    avatarColor: '#10b981',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '8',
+  },
+  {
+    id: 'bot-4',
+    name: 'David (DevOps)',
+    avatarColor: '#f59e0b',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '5',
+  },
+  {
+    id: 'bot-5',
+    name: 'Sara (Product)',
+    avatarColor: '#8b5cf6',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '8',
+  },
+  {
+    id: 'bot-6',
+    name: 'Carlos (Mobile)',
+    avatarColor: '#06b6d4',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '3',
+  },
+  {
+    id: 'bot-7',
+    name: 'Ana (Design)',
+    avatarColor: '#f43f5e',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '5',
+  },
+  {
+    id: 'bot-8',
+    name: 'Javier (Data)',
+    avatarColor: '#14b8a6',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '8',
+  },
 ];
 
 export function buildSimulatedRoomState(
@@ -21,13 +77,11 @@ export function buildSimulatedRoomState(
     avatarColor: string;
     isSpectator: boolean;
     selectedCard: string | null;
-  }
+  },
 ): RoomState {
   const { roomId, socketId, userName, avatarColor, isSpectator, selectedCard } = options;
 
-  const existingUser = prev?.participants.find((p) =>
-    isParticipantSelf(p, socketId, userName)
-  );
+  const existingUser = prev?.participants.find((p) => isParticipantSelf(p, socketId, userName));
 
   const currentUser: Participant = existingUser || {
     id: socketId,
@@ -51,7 +105,7 @@ export function buildSimulatedRoomState(
   }
 
   const otherRealUsers = (prev?.participants || []).filter(
-    (p) => !p.id.startsWith('bot-') && !isParticipantSelf(p, currentUser.id, currentUser.name)
+    (p) => !p.id.startsWith('bot-') && !isParticipantSelf(p, currentUser.id, currentUser.name),
   );
 
   return {

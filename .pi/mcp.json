@@ -1,0 +1,20 @@
+{
+  "$schema": "https://pi.dev/schemas/mcp.schema.json",
+  "mcpServers": {
+    "playwright": {
+      "url": "http://localhost:8931/mcp",
+      "description": "Controla un navegador con Playwright para verificar Scrum Poker en ejecución, inspeccionar consola/red y tomar capturas.",
+      "exposure": "deferred",
+      "toolExposure": {
+        "browser_navigate": "direct",
+        "browser_snapshot": "direct",
+        "browser_click": "direct",
+        "browser_type": "direct",
+        "browser_console_messages": "direct",
+        "browser_network_requests": "direct",
+        "browser_take_screenshot": "direct",
+        "browser_close": "direct"
+      }
+    }
+  }
+}

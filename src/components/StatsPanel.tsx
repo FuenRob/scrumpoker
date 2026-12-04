@@ -19,7 +19,6 @@ export const StatsPanel: React.FC<StatsPanelProps> = React.memo(({ participants 
   return (
     <div className="w-full max-w-4xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 py-4 animate-fade-in font-sans">
       <div className="bg-white/80 dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800/80 rounded-2xl p-5 sm:p-6 space-y-5 backdrop-blur-sm shadow-sm dark:shadow-none transition-colors duration-150">
-        
         {/* Consensus or Divergence notice */}
         {isConsensus ? (
           <div className="flex items-center gap-3 p-3.5 rounded-xl bg-emerald-50 dark:bg-zinc-900/70 border border-emerald-200 dark:border-emerald-900/40 text-emerald-800 dark:text-emerald-300">
@@ -35,7 +34,9 @@ export const StatsPanel: React.FC<StatsPanelProps> = React.memo(({ participants 
           <div className="flex items-center gap-3 p-3.5 rounded-xl bg-amber-50 dark:bg-zinc-900/70 border border-amber-200 dark:border-amber-900/40 text-amber-800 dark:text-amber-300">
             <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <div className="text-xs">
-              <span className="font-semibold">Divergencia ({stats.min} pt vs {stats.max} pt)</span>
+              <span className="font-semibold">
+                Divergencia ({stats.min} pt vs {stats.max} pt)
+              </span>
               <span className="text-zinc-600 dark:text-zinc-400 font-light ml-1.5 hidden sm:inline">
                 Diferencia apreciable de criterio. Momento para intercambiar argumentos.
               </span>
@@ -90,7 +91,9 @@ export const StatsPanel: React.FC<StatsPanelProps> = React.memo(({ participants 
             <div className="text-2xl font-bold text-zinc-900 dark:text-zinc-100">
               {stats.agreementPercentage}%
             </div>
-            <span className="text-[10px] text-zinc-500 font-light mt-0.5">{stats.totalVoted} votos</span>
+            <span className="text-[10px] text-zinc-500 font-light mt-0.5">
+              {stats.totalVoted} votos
+            </span>
           </div>
         </div>
 
@@ -108,11 +111,13 @@ export const StatsPanel: React.FC<StatsPanelProps> = React.memo(({ participants 
                 <div key={vote} className="space-y-1">
                   <div className="flex items-center justify-between text-xs font-light text-zinc-700 dark:text-zinc-300">
                     <span className="flex items-center gap-2">
-                      <span className={`w-6 text-center py-0.5 rounded font-mono text-[11px] flex items-center justify-center ${
-                        isMode
-                          ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 font-bold'
-                          : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-800'
-                      }`}>
+                      <span
+                        className={`w-6 text-center py-0.5 rounded font-mono text-[11px] flex items-center justify-center ${
+                          isMode
+                            ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 font-bold'
+                            : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-400 border border-zinc-200 dark:border-zinc-800'
+                        }`}
+                      >
                         {vote === '🦀' ? <CrabIcon className="w-3.5 h-3.5" /> : vote}
                       </span>
                       <span>
@@ -134,7 +139,6 @@ export const StatsPanel: React.FC<StatsPanelProps> = React.memo(({ participants 
             })}
           </div>
         </div>
-
       </div>
     </div>
   );

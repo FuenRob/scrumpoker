@@ -1,5 +1,6 @@
-import { Peer, type DataConnection } from 'peerjs';
+import { Peer, type DataConnection, type PeerJSOption } from 'peerjs';
 import type { DeckType, RoomState } from '../types';
+import { isP2PMessage, sanitizeIncomingRoomState, type P2PMessage } from './p2pProtocol';
 import {
   createRoom,
   hydrateRoomFromState,
@@ -15,116 +16,31 @@ import {
   changeNameInRoom,
   type InternalRoom,
 } from './roomEngine';
-import {
-  LIMITS,
-  generateSecureId,
-  isPlainObject,
-  isValidVoteForDeck,
-  sanitizeAvatarColor,
-  sanitizeDeckType,
-  sanitizeRoomId,
-  sanitizeRoomName,
-  sanitizeStoryTitle,
-  sanitizeUserId,
-  sanitizeUserName,
-} from './validation';
+import { generateSecureId, isPlainObject, sanitizeRoomId, sanitizeUserId } from './validation';
+
+const PEER_OPTIONS: PeerJSOption = {
+  debug: 0, // LogLevel.Disabled (el enum no se exporta en runtime)
+  config: {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:global.stun.twilio.com:3478' },
+    ],
+  },
+};
+
+/**
+ * `Peer` tipa su segundo argumento como la clase `PeerOptions`, que peerjs solo declara en
+ * su .d.ts (no se exporta en runtime y no se puede instanciar). `PeerJSOption` es su contrato
+ * estructural real, así que esta es la única aserción necesaria y está acotada aquí.
+ */
+function createPeer(id: string): Peer {
+  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
+  return new Peer(id, PEER_OPTIONS);
+}
 
 const MAX_HOST_RETRIES = 3;
 const P2P_RATE_LIMIT_WINDOW_MS = 5000;
 const P2P_RATE_LIMIT_MAX_EVENTS = 60;
-
-function sanitizeIncomingRoomState(raw: unknown): RoomState | null {
-  if (!isPlainObject(raw)) return null;
-  const roomId = sanitizeRoomId(raw.roomId);
-  if (!roomId) return null;
-
-  const deckType = sanitizeDeckType(raw.deckType);
-  const isRevealed = Boolean(raw.isRevealed);
-  const participants: RoomState['participants'] = [];
-
-  if (Array.isArray(raw.participants)) {
-    for (const item of raw.participants.slice(0, LIMITS.MAX_USERS_PER_ROOM)) {
-      if (!isPlainObject(item) || typeof item.id !== 'string' || !item.id.trim()) continue;
-      const safeId = sanitizeUserId(item.id);
-      if (!safeId) continue;
-      const isSpectator = Boolean(item.isSpectator);
-      const rawVote = isValidVoteForDeck(item.vote, deckType) ? item.vote : null;
-      participants.push({
-        id: safeId,
-        name: sanitizeUserName(item.name),
-        avatarColor: sanitizeAvatarColor(item.avatarColor),
-        isSpectator,
-        hasVoted: !isSpectator && Boolean(item.hasVoted || rawVote !== null),
-        vote: isSpectator ? null : rawVote,
-        isHost: Boolean(item.isHost),
-      });
-    }
-  }
-
-  const history: RoomState['history'] = [];
-  if (Array.isArray(raw.history)) {
-    for (const item of raw.history.slice(0, 20)) {
-      if (!isPlainObject(item) || typeof item.id !== 'string') continue;
-      const votes: { name: string; vote: string }[] = [];
-      if (Array.isArray(item.votes)) {
-        for (const v of item.votes.slice(0, LIMITS.MAX_USERS_PER_ROOM)) {
-          if (!isPlainObject(v) || typeof v.vote !== 'string') continue;
-          votes.push({
-            name: sanitizeUserName(v.name),
-            vote: v.vote.slice(0, 10),
-          });
-        }
-      }
-      history.push({
-        id: item.id.slice(0, 64),
-        storyTitle: sanitizeStoryTitle(item.storyTitle) || 'Estimación sin título',
-        timestamp: typeof item.timestamp === 'number' && Number.isFinite(item.timestamp) ? item.timestamp : Date.now(),
-        average: typeof item.average === 'number' && Number.isFinite(item.average) ? item.average : null,
-        agreementPercentage:
-          typeof item.agreementPercentage === 'number' && Number.isFinite(item.agreementPercentage)
-            ? Math.max(0, Math.min(100, Math.round(item.agreementPercentage)))
-            : 0,
-        votes,
-      });
-    }
-  }
-
-  return {
-    roomId,
-    roomName: sanitizeRoomName(raw.roomName, roomId),
-    storyTitle: sanitizeStoryTitle(raw.storyTitle),
-    deckType,
-    isRevealed,
-    participants,
-    history,
-    hostId: sanitizeUserId(raw.hostId),
-  };
-}
-
-export type P2PMessage =
-  | {
-      type: 'join_room';
-      payload: {
-        roomId: string;
-        roomName?: string;
-        userId?: string;
-        name: string;
-        avatarColor?: string;
-        isSpectator?: boolean;
-        deckType?: DeckType;
-        vote?: string | null;
-        senderId: string;
-      };
-    }
-  | { type: 'room_state'; payload: RoomState }
-  | { type: 'cast_vote'; payload: { vote: string | null; senderId: string } }
-  | { type: 'reveal_votes'; payload: { senderId: string } }
-  | { type: 'reset_votes'; payload: { senderId: string } }
-  | { type: 'update_story'; payload: { storyTitle: string; senderId: string } }
-  | { type: 'change_deck'; payload: { deckType: DeckType; senderId: string } }
-  | { type: 'toggle_spectator'; payload: { isSpectator: boolean; senderId: string } }
-  | { type: 'change_name'; payload: { name: string; avatarColor?: string; senderId: string } }
-  | { type: 'leave'; payload: { senderId: string } };
 
 export interface P2PRoomOptions {
   roomId: string;
@@ -207,7 +123,7 @@ export class P2PRoomManager {
         this.broadcastChannel = new BroadcastChannel(`scrumpoker_bc_${this.cleanRoomId}`);
         this.broadcastChannel.onmessage = (event) => {
           if (this.isDestroyed) return;
-          const msg = event.data as P2PMessage;
+          const msg: unknown = event.data;
           this.handleIncomingMessage(msg, 'local-bc');
         };
       } catch {
@@ -236,15 +152,7 @@ export class P2PRoomManager {
     const hostId = this.getHostPeerId();
 
     try {
-      this.peer = new Peer(hostId, {
-        debug: 0,
-        config: {
-          iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:global.stun.twilio.com:3478' },
-          ],
-        },
-      });
+      this.peer = createPeer(hostId);
 
       this.peer.on('open', () => {
         if (this.isDestroyed) return;
@@ -260,7 +168,7 @@ export class P2PRoomManager {
             this.cleanRoomId,
             this.roomName,
             this.deckType,
-            this.localSocketId
+            this.localSocketId,
           );
         }
 
@@ -314,15 +222,7 @@ export class P2PRoomManager {
     const guestId = `sp-guest-${this.cleanRoomId}-${generateSecureId(8)}`;
 
     try {
-      this.peer = new Peer(guestId, {
-        debug: 0,
-        config: {
-          iceServers: [
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:global.stun.twilio.com:3478' },
-          ],
-        },
-      });
+      this.peer = createPeer(guestId);
 
       this.peer.on('open', () => {
         if (this.isDestroyed) return;
@@ -399,7 +299,7 @@ export class P2PRoomManager {
       this.onStatusChange('connected');
 
       // Send join_room to host
-      conn.send({
+      void conn.send({
         type: 'join_room',
         payload: {
           roomId: this.cleanRoomId,
@@ -469,7 +369,7 @@ export class P2PRoomManager {
     this.connections.forEach((conn, peerId) => {
       if (conn.open) {
         const targetSocketId = this.peerToSocketId.get(peerId) || peerId;
-        conn.send({ type: 'room_state', payload: projector.forRecipient(targetSocketId) });
+        void conn.send({ type: 'room_state', payload: projector.forRecipient(targetSocketId) });
       }
     });
 
@@ -522,8 +422,8 @@ export class P2PRoomManager {
   }
 
   private handleIncomingMessage(msg: unknown, senderPeerId: string) {
-    if (!isPlainObject(msg) || typeof msg.type !== 'string') return;
-    const typedMsg = msg as P2PMessage;
+    if (!isP2PMessage(msg)) return;
+    const typedMsg = msg;
 
     // If I am the Host, process action in roomEngine and broadcast!
     if (this.isHost && this.internalRoom) {
@@ -607,7 +507,7 @@ export class P2PRoomManager {
               this.internalRoom,
               senderId,
               typedMsg.payload.name,
-              typedMsg.payload.avatarColor
+              typedMsg.payload.avatarColor,
             )
           ) {
             this.broadcastHostState();
@@ -628,13 +528,17 @@ export class P2PRoomManager {
         if (!incomingState || incomingState.roomId !== this.cleanRoomId) return;
         if (!incomingState.isRevealed && this.currentVote !== null) {
           const hydratedParticipants = incomingState.participants.map((p) =>
-            p.id === this.localSocketId ? { ...p, vote: this.currentVote, hasVoted: true } : p
+            p.id === this.localSocketId ? { ...p, vote: this.currentVote, hasVoted: true } : p,
           );
           this.onStateChange({ ...incomingState, participants: hydratedParticipants });
         } else {
           this.onStateChange(incomingState);
         }
-      } else if (typedMsg.type === 'leave' && isPlainObject(typedMsg.payload) && this.lastKnownState) {
+      } else if (
+        typedMsg.type === 'leave' &&
+        isPlainObject(typedMsg.payload) &&
+        this.lastKnownState
+      ) {
         const leavingId = typedMsg.payload.senderId;
         const remaining = this.lastKnownState.participants.filter((p) => p.id !== leavingId);
         if (remaining.length !== this.lastKnownState.participants.length) {
@@ -665,7 +569,7 @@ export class P2PRoomManager {
     if (this.isHost) {
       this.handleIncomingMessage(action, this.localSocketId);
     } else if (this.hostConnection && this.hostConnection.open) {
-      this.hostConnection.send(action);
+      void this.hostConnection.send(action);
     } else if (this.broadcastChannel) {
       try {
         this.broadcastChannel.postMessage(action);
@@ -718,7 +622,7 @@ export class P2PRoomManager {
       this.broadcastHostState(false);
     } else if (this.hostConnection && this.hostConnection.open) {
       try {
-        this.hostConnection.send(leaveMessage);
+        void this.hostConnection.send(leaveMessage);
       } catch {
         // Ignore
       }

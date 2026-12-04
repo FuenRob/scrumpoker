@@ -21,7 +21,9 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
 export function generateSecureId(length = 8, alphabet = 'abcdefghjkmnpqrstuvwxyz23456789'): string {
   const alphabetLength = alphabet.length;
   const maxValidByte = Math.floor(256 / alphabetLength) * alphabetLength;
-  const hasCrypto = typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function';
+  const hasCrypto =
+    typeof globalThis.crypto !== 'undefined' &&
+    typeof globalThis.crypto.getRandomValues === 'function';
 
   let result = '';
   if (hasCrypto) {
@@ -55,10 +57,7 @@ export function sanitizeRoomId(raw: unknown): string | null {
 
 export function sanitizeUserName(raw: unknown, fallback = 'Anónimo'): string {
   if (typeof raw !== 'string') return fallback;
-  const cleaned = raw
-    .replace(CONTROL_CHARS_REGEX, '')
-    .trim()
-    .slice(0, LIMITS.MAX_USER_NAME_LENGTH);
+  const cleaned = raw.replace(CONTROL_CHARS_REGEX, '').trim().slice(0, LIMITS.MAX_USER_NAME_LENGTH);
   return cleaned || fallback;
 }
 
@@ -66,26 +65,18 @@ export function sanitizeRoomName(raw: unknown, cleanRoomId: string): string {
   if (typeof raw !== 'string') {
     return `Sala ${cleanRoomId.toUpperCase()}`;
   }
-  const cleaned = raw
-    .replace(CONTROL_CHARS_REGEX, '')
-    .trim()
-    .slice(0, LIMITS.MAX_ROOM_NAME_LENGTH);
+  const cleaned = raw.replace(CONTROL_CHARS_REGEX, '').trim().slice(0, LIMITS.MAX_ROOM_NAME_LENGTH);
   return cleaned || `Sala ${cleanRoomId.toUpperCase()}`;
 }
 
 export function sanitizeStoryTitle(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  return raw
-    .replace(CONTROL_CHARS_REGEX, '')
-    .trim()
-    .slice(0, LIMITS.MAX_STORY_TITLE_LENGTH);
+  return raw.replace(CONTROL_CHARS_REGEX, '').trim().slice(0, LIMITS.MAX_STORY_TITLE_LENGTH);
 }
 
 export function sanitizeUserId(raw: unknown): string | undefined {
   if (typeof raw !== 'string') return undefined;
-  const cleaned = raw
-    .replace(/[^a-zA-Z0-9_-]/g, '')
-    .slice(0, LIMITS.MAX_USER_ID_LENGTH);
+  const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, LIMITS.MAX_USER_ID_LENGTH);
   return cleaned || undefined;
 }
 
@@ -100,7 +91,10 @@ export function isValidDeckType(raw: unknown): raw is DeckType {
   return typeof raw === 'string' && Object.prototype.hasOwnProperty.call(DECKS, raw);
 }
 
-export function sanitizeDeckType(raw: unknown, fallback: DeckType = 'modified-fibonacci'): DeckType {
+export function sanitizeDeckType(
+  raw: unknown,
+  fallback: DeckType = 'modified-fibonacci',
+): DeckType {
   return isValidDeckType(raw) ? raw : fallback;
 }
 
@@ -113,8 +107,5 @@ export function isValidVoteForDeck(vote: unknown, deckType: DeckType): vote is s
 }
 
 export function escapeMarkdownCell(text: string): string {
-  return text
-    .replace(/\r?\n/g, ' ')
-    .replace(/\|/g, '\\|')
-    .trim();
+  return text.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
 }

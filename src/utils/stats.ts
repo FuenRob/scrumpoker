@@ -73,11 +73,11 @@ export function calculateVoteStats(participants: VoteableUser[]): VoteStats {
 
 export function buildHistoryRecord(
   storyTitle: string,
-  participants: VoteableUser[]
+  participants: VoteableUser[],
 ): HistoryItem | null {
   const voters = participants.filter(
     (u): u is VoteableUser & { vote: string } =>
-      !u.isSpectator && (u.hasVoted ?? u.vote !== null) && u.vote !== null
+      !u.isSpectator && (u.hasVoted ?? u.vote !== null) && u.vote !== null,
   );
   if (voters.length === 0) return null;
 
@@ -96,7 +96,7 @@ export function buildHistoryRecord(
 export function isParticipantSelf(
   participant: Pick<Participant, 'id' | 'name'>,
   currentSocketId?: string | null,
-  currentUserName?: string | null
+  currentUserName?: string | null,
 ): boolean {
   if (currentSocketId && participant.id === currentSocketId) return true;
   if (participant.id === 'user-self') return true;

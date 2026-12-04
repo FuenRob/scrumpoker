@@ -6,12 +6,14 @@ import {
   getEffectiveHost,
   isOriginAllowed,
   parseAllowedOrigins,
-} from '../server/security.ts';
+} from '../../server/security.ts';
 
 console.log('--- Testing Server Security Helpers ---');
 
 // 1. parseAllowedOrigins filters malformed & unsafe schemes
-const parsed = parseAllowedOrigins('https://poker.example.com/, http://localhost:5173, javascript:alert(1), not-a-url');
+const parsed = parseAllowedOrigins(
+  'https://poker.example.com/, http://localhost:5173, javascript:alert(1), not-a-url',
+);
 assert.equal(parsed.size, 2);
 assert.ok(parsed.has('https://poker.example.com'));
 assert.ok(parsed.has('http://localhost:5173'));
@@ -25,7 +27,7 @@ assert.equal(
     requestHost: 'poker.example.com',
     isProduction: true,
   }),
-  true
+  true,
 );
 assert.equal(
   isOriginAllowed('https://evil.example', {
@@ -33,7 +35,7 @@ assert.equal(
     requestHost: 'poker.example.com',
     isProduction: true,
   }),
-  false
+  false,
 );
 assert.equal(
   isOriginAllowed('http://localhost:5173', {
@@ -41,7 +43,7 @@ assert.equal(
     requestHost: 'poker.example.com',
     isProduction: true,
   }),
-  false
+  false,
 );
 assert.equal(
   isOriginAllowed(undefined, {
@@ -49,7 +51,7 @@ assert.equal(
     requestHost: 'poker.example.com',
     isProduction: true,
   }),
-  true
+  true,
 );
 console.log('✓ Production same-origin policy rejects cross-origin handshakes');
 
@@ -60,7 +62,7 @@ assert.equal(
     requestHost: 'localhost:3001',
     isProduction: false,
   }),
-  true
+  true,
 );
 assert.equal(
   isOriginAllowed('http://192.168.1.50:5173', {
@@ -68,7 +70,7 @@ assert.equal(
     requestHost: '192.168.1.50:3001',
     isProduction: false,
   }),
-  true
+  true,
 );
 assert.equal(
   isOriginAllowed('https://evil.example', {
@@ -76,7 +78,7 @@ assert.equal(
     requestHost: 'localhost:3001',
     isProduction: false,
   }),
-  false
+  false,
 );
 console.log('✓ Development origin policy permits LAN/localhost and blocks external origins');
 
@@ -87,7 +89,7 @@ assert.equal(
     requestHost: 'api.example.com',
     isProduction: true,
   }),
-  true
+  true,
 );
 assert.equal(
   isOriginAllowed('https://other.example.com', {
@@ -95,7 +97,7 @@ assert.equal(
     requestHost: 'other.example.com',
     isProduction: true,
   }),
-  false
+  false,
 );
 console.log('✓ Explicit ALLOWED_ORIGINS allowlist enforced strictly');
 
