@@ -1,13 +1,41 @@
-import { calculateVoteStats, buildHistoryRecord } from '../src/utils/stats.js';
-import { buildSimulatedRoomState } from '../src/utils/demoBots.js';
+import { calculateVoteStats, buildHistoryRecord } from '../../src/utils/stats.js';
+import { buildSimulatedRoomState } from '../../src/utils/demoBots.js';
 
 console.log('--- Testing Simulation & Stats Calculation ---');
 
 const participants = [
-  { id: 'user-self', name: 'Tú', avatarColor: '#6366f1', isSpectator: false, hasVoted: true, vote: '5' },
-  { id: 'bot-1', name: 'Laura', avatarColor: '#ec4899', isSpectator: false, hasVoted: true, vote: '5' },
-  { id: 'bot-2', name: 'Marcos', avatarColor: '#3b82f6', isSpectator: false, hasVoted: true, vote: '5' },
-  { id: 'bot-3', name: 'Elena', avatarColor: '#10b981', isSpectator: false, hasVoted: true, vote: '8' },
+  {
+    id: 'user-self',
+    name: 'Tú',
+    avatarColor: '#6366f1',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '5',
+  },
+  {
+    id: 'bot-1',
+    name: 'Laura',
+    avatarColor: '#ec4899',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '5',
+  },
+  {
+    id: 'bot-2',
+    name: 'Marcos',
+    avatarColor: '#3b82f6',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '5',
+  },
+  {
+    id: 'bot-3',
+    name: 'Elena',
+    avatarColor: '#10b981',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '8',
+  },
 ];
 
 const stats = calculateVoteStats(participants);
@@ -31,7 +59,14 @@ if (stats.mode !== '5') {
 
 const participantsWithCrab = [
   ...participants,
-  { id: 'bot-4', name: 'Pepe', avatarColor: '#f59e0b', isSpectator: false, hasVoted: true, vote: '🦀' },
+  {
+    id: 'bot-4',
+    name: 'Pepe',
+    avatarColor: '#f59e0b',
+    isSpectator: false,
+    hasVoted: true,
+    vote: '🦀',
+  },
 ];
 
 const statsWithCrab = calculateVoteStats(participantsWithCrab);
@@ -64,7 +99,9 @@ const simState = buildSimulatedRoomState(null, {
 });
 const simHistory = buildHistoryRecord(simState.storyTitle, simState.participants);
 if (!simHistory || simHistory.agreementPercentage !== 75) {
-  throw new Error(`Expected simulated history agreementPercentage to be 75%, got ${simHistory?.agreementPercentage}`);
+  throw new Error(
+    `Expected simulated history agreementPercentage to be 75%, got ${simHistory?.agreementPercentage}`,
+  );
 }
 
 console.log('✓ Crab stats test passed!');

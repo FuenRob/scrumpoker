@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "singleQuote": true,
+  "printWidth": 100,
+  "ignorePatterns": [
+    "dist",
+    "**/*.md",
+    "docs",
+    "index.html",
+    "pnpm-lock.yaml",
+    ".playwright-mcp",
+    "openspec/changes/archive"
+  ]
+}

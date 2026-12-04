@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import { User, Eye, Check } from 'lucide-react';
 import { AVATAR_COLORS } from '../utils/stats';
 
@@ -28,16 +29,7 @@ export const NameModal: React.FC<NameModalProps> = ({
   const [isSpectator, setIsSpectator] = useState(initialIsSpectator);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!isOpen || !isClosable || !onClose) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, isClosable, onClose]);
+  useEscapeKey(isOpen && isClosable, onClose);
 
   if (!isOpen) return null;
 
@@ -61,24 +53,27 @@ export const NameModal: React.FC<NameModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-zinc-950/40 dark:bg-zinc-950/80 backdrop-blur-sm font-sans transition-colors duration-150"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="name-modal-title"
-      onClick={() => {
-        if (isClosable && onClose) onClose();
+      role="presentation"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && isClosable && onClose) onClose();
       }}
     >
       <div
         className="w-full max-w-sm bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6 shadow-xl animate-zoom-in"
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="name-modal-title"
       >
         <div className="mb-5">
-          <h2 id="name-modal-title" className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+          <h2
+            id="name-modal-title"
+            className="text-lg font-semibold text-zinc-900 dark:text-zinc-100"
+          >
             {isInvited
               ? '¡Te han invitado a una sala!'
               : isFirstTime
-              ? '¿Cómo te llamas?'
-              : 'Configura tu perfil'}
+                ? '¿Cómo te llamas?'
+                : 'Configura tu perfil'}
           </h2>
           <p className="text-xs text-zinc-500 dark:text-zinc-400 font-light mt-0.5">
             {isInvited ? (
@@ -100,7 +95,10 @@ export const NameModal: React.FC<NameModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Name input */}
           <div>
-            <label htmlFor="profile-name-input" className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <label
+              htmlFor="profile-name-input"
+              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+            >
               Tu nombre o alias <span className="text-rose-500 dark:text-rose-400">*</span>
             </label>
             <div className="relative">
@@ -123,10 +121,17 @@ export const NameModal: React.FC<NameModalProps> = ({
 
           {/* Color picker */}
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <span
+              id="name-color-label"
+              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+            >
               Color de ficha
-            </label>
-            <div className="flex items-center justify-between gap-1 p-2 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800">
+            </span>
+            <div
+              role="group"
+              aria-labelledby="name-color-label"
+              className="flex items-center justify-between gap-1 p-2 bg-zinc-50 dark:bg-zinc-950 rounded-xl border border-zinc-200 dark:border-zinc-800"
+            >
               {AVATAR_COLORS.map((c) => (
                 <button
                   key={c}
@@ -136,7 +141,9 @@ export const NameModal: React.FC<NameModalProps> = ({
                   aria-label={`Seleccionar color ${c}`}
                   aria-pressed={color === c}
                   className={`w-6 h-6 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-                    color === c ? 'ring-2 ring-zinc-900 dark:ring-white scale-110' : 'opacity-80 hover:opacity-100'
+                    color === c
+                      ? 'ring-2 ring-zinc-900 dark:ring-white scale-110'
+                      : 'opacity-80 hover:opacity-100'
                   }`}
                 >
                   {color === c && <Check className="w-3 h-3 text-white drop-shadow stroke-[3]" />}
@@ -147,10 +154,13 @@ export const NameModal: React.FC<NameModalProps> = ({
 
           {/* Role selection */}
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+            <span
+              id="name-role-label"
+              className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+            >
               Rol en la sala
-            </label>
-            <div className="grid grid-cols-2 gap-2">
+            </span>
+            <div role="group" aria-labelledby="name-role-label" className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setIsSpectator(false)}
@@ -161,7 +171,9 @@ export const NameModal: React.FC<NameModalProps> = ({
                 }`}
               >
                 <div className="text-sm font-medium">Participante</div>
-                <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-light">Vota estimaciones</div>
+                <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-light">
+                  Vota estimaciones
+                </div>
               </button>
 
               <button
@@ -177,7 +189,9 @@ export const NameModal: React.FC<NameModalProps> = ({
                   <Eye className="w-3 h-3 stroke-[1.8]" />
                   <span>Observador</span>
                 </div>
-                <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-light">Solo visualiza</div>
+                <div className="text-[10px] text-zinc-500 dark:text-zinc-400 font-light">
+                  Solo visualiza
+                </div>
               </button>
             </div>
           </div>
@@ -200,8 +214,8 @@ export const NameModal: React.FC<NameModalProps> = ({
               {isInvited
                 ? 'Unirme a la sala'
                 : isFirstTime
-                ? 'Guardar y empezar'
-                : 'Guardar cambios'}
+                  ? 'Guardar y empezar'
+                  : 'Guardar cambios'}
             </button>
           </div>
         </form>

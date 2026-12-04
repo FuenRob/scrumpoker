@@ -1,8 +1,79 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
+  "plugins": ["eslint", "typescript", "react", "import", "jsx-a11y", "oxc"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "options": {
+    "maxWarnings": 0,
+    "typeAware": true,
+    "typeCheck": true
+  },
+  "settings": {
+    "react": {
+      "version": "19.0.0"
+    }
+  },
   "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
+    "no-console": "error",
+    "no-alert": "error",
+    "no-warning-comments": "error",
+    "typescript/no-explicit-any": "error",
+    "import/no-cycle": "error",
+    "no-restricted-globals": [
+      "error",
+      "setTimeout",
+      "requestAnimationFrame",
+      "requestIdleCallback"
+    ],
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": ["useEffect"],
+            "message": "Evita useEffect en componentes de producto; resuelve el estado de forma derivada o en eventos/hooks dedicados."
+          }
+        ],
+        "patterns": [
+          {
+            "group": ["../server/*", "**/server/**"],
+            "message": "No importes código de servidor desde el cliente; usa los tipos compartidos o el contrato Socket.IO/PeerJS."
+          }
+        ]
+      }
+    ],
+    "react/react-in-jsx-scope": "off",
+    "import/no-unassigned-import": "off",
+    "import/no-named-as-default": "off",
+    "jsx-a11y/prefer-tag-over-role": "off"
+  },
+  "overrides": [
+    {
+      "files": ["server/**/*.ts", "scripts/**/*.{js,ts}", "evals/**/*.mjs", "docker/**/*.mjs"],
+      "rules": {
+        "no-console": "off",
+        "no-restricted-globals": "off",
+        "no-underscore-dangle": "off"
+      }
+    },
+    {
+      "files": ["**/*.test.{js,ts,tsx}", "tests/**/*"],
+      "rules": {
+        "no-console": "off",
+        "no-restricted-globals": "off",
+        "typescript/no-explicit-any": "off",
+        "no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": ["src/hooks/**/*.ts", "src/utils/p2pRoom.ts"],
+      "rules": {
+        "no-restricted-imports": "off",
+        "no-restricted-globals": "off"
+      }
+    }
+  ]
 }

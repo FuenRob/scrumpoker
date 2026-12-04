@@ -1,11 +1,6 @@
 import React, { useState } from 'react';
-import {
-  ArrowRight,
-  Layers,
-  Sun,
-  Moon,
-} from 'lucide-react';
-import { DECKS, type DeckType } from '../types';
+import { ArrowRight, Layers, Sun, Moon } from 'lucide-react';
+import { DECKS, isDeckType, type DeckType } from '../types';
 import type { Theme } from '../hooks/useTheme';
 import { generateRoomId } from '../utils/stats';
 import { STORAGE_KEYS } from '../utils/storage';
@@ -154,7 +149,8 @@ export const Lobby: React.FC<LobbyProps> = ({
             Estimación de esfuerzo simple y privada.
           </h1>
           <p className="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed font-light">
-            Crea una sala, comparte el enlace directo con tu equipo y votad simultáneamente con cartas ocultas para evitar sesgos.
+            Crea una sala, comparte el enlace directo con tu equipo y votad simultáneamente con
+            cartas ocultas para evitar sesgos.
           </p>
         </div>
 
@@ -163,14 +159,19 @@ export const Lobby: React.FC<LobbyProps> = ({
           {/* Card: Create Room */}
           <div className="bg-white dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800/80 rounded-2xl p-6 sm:p-7 flex flex-col justify-between shadow-sm dark:shadow-none">
             <div>
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mb-1">Crear nueva sala</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mb-1">
+                Crear nueva sala
+              </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-5 font-light">
                 Espacio privado accesible únicamente mediante enlace directo.
               </p>
 
               <form onSubmit={handleCreate} className="space-y-4">
                 <div>
-                  <label htmlFor="lobby-room-name" className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                  <label
+                    htmlFor="lobby-room-name"
+                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+                  >
                     Nombre de la sala
                   </label>
                   <input
@@ -184,18 +185,28 @@ export const Lobby: React.FC<LobbyProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="lobby-deck-type" className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                  <label
+                    htmlFor="lobby-deck-type"
+                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+                  >
                     Baraja de estimación
                   </label>
                   <div className="relative">
                     <select
                       id="lobby-deck-type"
                       value={deckType}
-                      onChange={(e) => setDeckType(e.target.value as DeckType)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        if (isDeckType(value)) setDeckType(value);
+                      }}
                       className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm text-zinc-900 dark:text-zinc-200 appearance-none focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 cursor-pointer"
                     >
                       {Object.entries(DECKS).map(([key, deck]) => (
-                        <option key={key} value={key} className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-200">
+                        <option
+                          key={key}
+                          value={key}
+                          className="bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-200"
+                        >
                           {deck.name} ({deck.cards.slice(0, 4).join(', ')}...)
                         </option>
                       ))}
@@ -218,14 +229,19 @@ export const Lobby: React.FC<LobbyProps> = ({
           {/* Card: Join Room & Demo */}
           <div className="space-y-4 flex flex-col justify-between">
             <div className="bg-white dark:bg-zinc-900/30 border border-zinc-200 dark:border-zinc-800/80 rounded-2xl p-6 sm:p-7 shadow-sm dark:shadow-none">
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mb-1">Unirse a una sala</h2>
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100 mb-1">
+                Unirse a una sala
+              </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-5 font-light">
                 Pega el enlace compartido o escribe el código de la sala.
               </p>
 
               <form onSubmit={handleJoin} className="space-y-3">
                 <div>
-                  <label htmlFor="lobby-join-input" className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5">
+                  <label
+                    htmlFor="lobby-join-input"
+                    className="block text-[11px] font-medium uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5"
+                  >
                     Código o enlace
                   </label>
                   <input
@@ -239,7 +255,9 @@ export const Lobby: React.FC<LobbyProps> = ({
                     placeholder="Ej. ?room=xyz123 o código xyz123"
                     className="w-full px-3.5 py-2.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-sm text-zinc-900 dark:text-zinc-200 placeholder-zinc-400 dark:placeholder-zinc-600 focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition-colors"
                   />
-                  {error && <p className="text-xs text-rose-500 dark:text-rose-400 mt-1">{error}</p>}
+                  {error && (
+                    <p className="text-xs text-rose-500 dark:text-rose-400 mt-1">{error}</p>
+                  )}
                 </div>
 
                 <button
@@ -274,7 +292,9 @@ export const Lobby: React.FC<LobbyProps> = ({
             {/* Subtle Demo Option */}
             <div className="p-4 rounded-xl bg-zinc-100/70 dark:bg-zinc-900/20 border border-zinc-200 dark:border-zinc-800/60 flex items-center justify-between gap-3">
               <div>
-                <h3 className="text-xs font-medium text-zinc-800 dark:text-zinc-300">¿Quieres probar en solitario?</h3>
+                <h3 className="text-xs font-medium text-zinc-800 dark:text-zinc-300">
+                  ¿Quieres probar en solitario?
+                </h3>
                 <p className="text-[11px] text-zinc-500 font-light">
                   Genera una sala con 3 compañeros simulados.
                 </p>

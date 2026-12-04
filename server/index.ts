@@ -78,7 +78,7 @@ app.use(
       isProduction,
     });
     callback(null, { origin: allowed, methods: ['GET', 'POST'] });
-  })
+  }),
 );
 app.use(express.json({ limit: '16kb' }));
 
@@ -92,7 +92,7 @@ const io = new Server(server, {
         isOriginAllowed(origin, {
           allowedOrigins,
           isProduction,
-        })
+        }),
       );
     },
     methods: ['GET', 'POST'],
@@ -117,14 +117,20 @@ const roomCleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const activeSocketsByIp = new Map<string, Set<string>>();
 
 const socketEventLimiter = new FixedWindowRateLimiter(RATE_LIMIT_WINDOW_MS, RATE_LIMIT_MAX_EVENTS);
-const roomCreationLimiter = new FixedWindowRateLimiter(ROOM_CREATE_WINDOW_MS, ROOM_CREATE_MAX_PER_IP);
+const roomCreationLimiter = new FixedWindowRateLimiter(
+  ROOM_CREATE_WINDOW_MS,
+  ROOM_CREATE_MAX_PER_IP,
+);
 
 // Periodically prune expired rate-limit entries so maps never grow unbounded
-const rateLimitSweepTimer = setInterval(() => {
-  const now = Date.now();
-  socketEventLimiter.prune(now);
-  roomCreationLimiter.prune(now);
-}, 5 * 60 * 1000);
+const rateLimitSweepTimer = setInterval(
+  () => {
+    const now = Date.now();
+    socketEventLimiter.prune(now);
+    roomCreationLimiter.prune(now);
+  },
+  5 * 60 * 1000,
+);
 rateLimitSweepTimer.unref();
 
 function evictEmptyRoomIfNeeded(): boolean {
@@ -166,7 +172,7 @@ function handleSocketLeaveRoom(socket: Socket) {
   const roomId = socketToRoom.get(socket.id);
   if (!roomId) return;
   socketToRoom.delete(socket.id);
-  socket.leave(roomId);
+  void socket.leave(roomId);
 
   const room = rooms.get(roomId);
   if (!room) return;
@@ -178,13 +184,16 @@ function handleSocketLeaveRoom(socket: Socket) {
     const existingTimer = roomCleanupTimers.get(roomId);
     if (existingTimer) clearTimeout(existingTimer);
 
-    const timer = setTimeout(() => {
-      roomCleanupTimers.delete(roomId);
-      const checkRoom = rooms.get(roomId);
-      if (checkRoom && checkRoom.users.size === 0) {
-        rooms.delete(roomId);
-      }
-    }, 5 * 60 * 1000);
+    const timer = setTimeout(
+      () => {
+        roomCleanupTimers.delete(roomId);
+        const checkRoom = rooms.get(roomId);
+        if (checkRoom && checkRoom.users.size === 0) {
+          rooms.delete(roomId);
+        }
+      },
+      5 * 60 * 1000,
+    );
     roomCleanupTimers.set(roomId, timer);
   } else {
     broadcastRoomState(room);
@@ -258,7 +267,8 @@ io.on('connection', (socket: Socket) => {
       if (roomCreationLimiter.isLimited(clientIp)) {
         socket.emit('room_join_error', {
           code: 'rate_limited',
-          message: 'Has creado demasiadas salas recientemente. Espera un minuto e inténtalo de nuevo.',
+          message:
+            'Has creado demasiadas salas recientemente. Espera un minuto e inténtalo de nuevo.',
         });
         return;
       }
@@ -273,7 +283,7 @@ io.on('connection', (socket: Socket) => {
         cleanRoomId,
         typeof payload.roomName === 'string' ? payload.roomName : undefined,
         sanitizeDeckType(payload.deckType),
-        socket.id
+        socket.id,
       );
       rooms.set(cleanRoomId, room);
     }
@@ -295,7 +305,7 @@ io.on('connection', (socket: Socket) => {
       return;
     }
 
-    socket.join(cleanRoomId);
+    void socket.join(cleanRoomId);
     socketToRoom.set(socket.id, cleanRoomId);
 
     // Clean up socketToRoom if an old socket entry was replaced on rejoin

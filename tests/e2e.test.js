@@ -77,7 +77,10 @@ async function testPokerFlow() {
       if (state.participants.length === 2) resolve(state);
     });
   });
-  console.log('✓ Both participants joined room:', stateAfterJoin.participants.map(p => p.name));
+  console.log(
+    '✓ Both participants joined room:',
+    stateAfterJoin.participants.map((p) => p.name),
+  );
 
   // Alice votes "🦀" (Crab Easter Egg)
   socket1.emit('cast_vote', { vote: '🦀' });
@@ -85,7 +88,7 @@ async function testPokerFlow() {
   // Bob verifies Alice hasVoted: true, but Alice's vote is NULL to Bob (hidden!)
   const stateHidden = await new Promise((resolve) => {
     const handler = (state) => {
-      const alice = state.participants.find(p => p.name === 'Alice');
+      const alice = state.participants.find((p) => p.name === 'Alice');
       if (alice && alice.hasVoted) {
         socket2.off('room_state', handler);
         resolve(state);
@@ -93,8 +96,10 @@ async function testPokerFlow() {
     };
     socket2.on('room_state', handler);
   });
-  const aliceToBob = stateHidden.participants.find(p => p.name === 'Alice');
-  console.log(`✓ Alice vote status seen by Bob: hasVoted=${aliceToBob.hasVoted}, vote=${aliceToBob.vote} (Secret!)`);
+  const aliceToBob = stateHidden.participants.find((p) => p.name === 'Alice');
+  console.log(
+    `✓ Alice vote status seen by Bob: hasVoted=${aliceToBob.hasVoted}, vote=${aliceToBob.vote} (Secret!)`,
+  );
   if (aliceToBob.vote !== null) {
     throw new Error('Security flaw: Vote was not hidden before reveal!');
   }
@@ -112,8 +117,8 @@ async function testPokerFlow() {
     });
   });
 
-  const aliceRevealed = stateRevealed.participants.find(p => p.name === 'Alice');
-  const bobRevealed = stateRevealed.participants.find(p => p.name === 'Bob');
+  const aliceRevealed = stateRevealed.participants.find((p) => p.name === 'Alice');
+  const bobRevealed = stateRevealed.participants.find((p) => p.name === 'Bob');
   console.log(`✓ Revealed votes: Alice=${aliceRevealed.vote}, Bob=${bobRevealed.vote}`);
   if (aliceRevealed.vote !== '🦀') {
     throw new Error(`Expected Alice's revealed vote to be '🦀', got '${aliceRevealed.vote}'`);

@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
+import { useTimeoutEffect } from '../hooks/useTimeoutEffect';
 import { CrabIconPaths } from './CrabIcon';
 
 interface CrabSwarmProps {
@@ -89,24 +90,10 @@ function generateParticles(count: number): CrabParticle[] {
   return items;
 }
 
-export const CrabSwarm: React.FC<CrabSwarmProps> = ({
-  active,
-  duration = 5500,
-  onComplete,
-}) => {
+export const CrabSwarm: React.FC<CrabSwarmProps> = ({ active, duration = 5500, onComplete }) => {
   const reducedMotion = active && prefersReducedMotion();
 
-  useEffect(() => {
-    if (!active) return;
-    if (reducedMotion) {
-      onComplete?.();
-      return;
-    }
-    const timer = setTimeout(() => {
-      onComplete?.();
-    }, duration);
-    return () => clearTimeout(timer);
-  }, [active, reducedMotion, duration, onComplete]);
+  useTimeoutEffect(active, reducedMotion ? 0 : duration, onComplete);
 
   const particles = useMemo(() => {
     if (!active || reducedMotion) return [];

@@ -9,7 +9,8 @@ import {
   safeGetItem,
   safeSetItem,
 } from '../utils/storage';
-import type { P2PRoomManager, P2PMessage } from '../utils/p2pRoom';
+import type { P2PRoomManager } from '../utils/p2pRoom';
+import type { P2PMessage } from '../utils/p2pProtocol';
 import { buildHistoryRecord, isParticipantSelf } from '../utils/stats';
 
 interface UseScrumPokerProps {
@@ -53,7 +54,7 @@ function resolveServerUrl(): string | null {
 
 export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
   const [roomId, setRoomId] = useState<string | null>(
-    initialRoomId ? initialRoomId.trim().toLowerCase() : null
+    initialRoomId ? initialRoomId.trim().toLowerCase() : null,
   );
   const [roomState, setRoomState] = useState<RoomState | null>(null);
   const [isConnected, setIsConnected] = useState<boolean>(false);
@@ -108,7 +109,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
     (
       socketEvent: string,
       socketPayload: Record<string, unknown> | undefined,
-      buildP2PMessage: (senderId: string) => P2PMessage
+      buildP2PMessage: (senderId: string) => P2PMessage,
     ) => {
       if (sessionRef.current.isSimulated) return;
 
@@ -119,20 +120,16 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
           socketRef.current.emit(socketEvent);
         }
       } else if (p2pManagerRef.current) {
-        p2pManagerRef.current.sendAction(
-          buildP2PMessage(p2pManagerRef.current.getSocketId())
-        );
+        p2pManagerRef.current.sendAction(buildP2PMessage(p2pManagerRef.current.getSocketId()));
       }
     },
-    []
+    [],
   );
 
   // Handle revelation animations (confetti & crab easter egg)
   const handleRevealSideEffects = useCallback((state: RoomState) => {
     if (!prevRevealedRef.current && state.isRevealed) {
-      const hasCrab = state.participants.some(
-        (p) => !p.isSpectator && p.vote === '🦀'
-      );
+      const hasCrab = state.participants.some((p) => !p.isSpectator && p.vote === '🦀');
       if (hasCrab) {
         setShowCrabSwarm(true);
       }
@@ -143,7 +140,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
         const allSame = votes.every((v) => v.vote === first);
         if (allSame) {
           void import('canvas-confetti').then(({ default: confetti }) => {
-            confetti({
+            void confetti({
               particleCount: 100,
               spread: 70,
               origin: { y: 0.6 },
@@ -171,7 +168,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
       setIsJoining(false);
       setJoinError(null);
       const self = state.participants.find((p) =>
-        isParticipantSelf(p, activeId, sessionRef.current.userName)
+        isParticipantSelf(p, activeId, sessionRef.current.userName),
       );
       if (self) {
         if (self.vote !== null) {
@@ -182,7 +179,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
       }
       handleRevealSideEffects(state);
     },
-    [handleRevealSideEffects]
+    [handleRevealSideEffects],
   );
 
   // Start P2P mode lazily only when P2P transport is actually needed (avoids bundling peerjs in Socket.IO mode)
@@ -198,8 +195,12 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
         .then(({ P2PRoomManager }) => {
           if (p2pSessionIdRef.current !== sessionId || socketRef.current?.connected) return;
 
-          const { userName: curName, avatarColor: curColor, isSpectator: curSpectator, roomState: curState } =
-            sessionRef.current;
+          const {
+            userName: curName,
+            avatarColor: curColor,
+            isSpectator: curSpectator,
+            roomState: curState,
+          } = sessionRef.current;
 
           const manager = new P2PRoomManager({
             roomId: targetRoomId,
@@ -220,7 +221,9 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
               setConnectionMode(status === 'connected' ? 'p2p' : 'offline');
               if (status === 'disconnected') {
                 setIsJoining(false);
-                setJoinError('No se ha podido establecer la conexión P2P. Comprueba tu red o inténtalo de nuevo.');
+                setJoinError(
+                  'No se ha podido establecer la conexión P2P. Comprueba tu red o inténtalo de nuevo.',
+                );
               }
               if (status === 'connected' && p2pManagerRef.current) {
                 setSocketId(p2pManagerRef.current.getSocketId());
@@ -233,10 +236,12 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
         .catch(() => {
           if (p2pSessionIdRef.current !== sessionId) return;
           setIsJoining(false);
-          setJoinError('No se ha podido cargar el módulo P2P. Recarga la página e inténtalo de nuevo.');
+          setJoinError(
+            'No se ha podido cargar el módulo P2P. Recarga la página e inténtalo de nuevo.',
+          );
         });
     },
-    [syncIncomingRoomState]
+    [syncIncomingRoomState],
   );
 
   // Initialize socket or P2P ONCE on mount
@@ -285,8 +290,12 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
           }
 
           // Auto-rejoin if room and username are present
-          const { roomId: curRoomId, userName: curName, avatarColor: curColor, isSpectator: curSpectator } =
-            sessionRef.current;
+          const {
+            roomId: curRoomId,
+            userName: curName,
+            avatarColor: curColor,
+            isSpectator: curSpectator,
+          } = sessionRef.current;
           if (curRoomId && curName) {
             setIsJoining(true);
             socket.emit('join_room', {
@@ -311,7 +320,9 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
           // Mixed transports would strand participants in different rooms with the same link.
           setIsConnected(false);
           setIsJoining(false);
-          setJoinError('No se puede conectar con el servidor de votación. Comprueba tu conexión e inténtalo de nuevo.');
+          setJoinError(
+            'No se puede conectar con el servidor de votación. Comprueba tu conexión e inténtalo de nuevo.',
+          );
         });
 
         socket.on('room_join_error', (payload: { code?: string; message?: string }) => {
@@ -355,10 +366,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
       // Save to recent rooms
       try {
         const recent = JSON.parse(localStorage.getItem(STORAGE_KEYS.RECENT_ROOMS) || '[]');
-        const updated = [
-          cleanId,
-          ...recent.filter((id: string) => id !== cleanId),
-        ].slice(0, 5);
+        const updated = [cleanId, ...recent.filter((id: string) => id !== cleanId)].slice(0, 5);
         localStorage.setItem(STORAGE_KEYS.RECENT_ROOMS, JSON.stringify(updated));
       } catch {
         // Ignore storage error
@@ -388,7 +396,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
         socketRef.current?.connect();
       }
     },
-    [startP2PMode]
+    [startP2PMode],
   );
 
   // Leave room
@@ -433,7 +441,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
           participants: prev.participants.map((p) =>
             isParticipantSelf(p, currentSocketId, currentName)
               ? { ...p, vote: newVote, hasVoted: newVote !== null }
-              : p
+              : p,
           ),
         };
       });
@@ -443,7 +451,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
         payload: { vote: newVote, senderId },
       }));
     },
-    [selectedCard, roomState?.isRevealed, getActiveSocketId, dispatchRoomAction]
+    [selectedCard, roomState?.isRevealed, getActiveSocketId, dispatchRoomAction],
   );
 
   // Reveal votes
@@ -514,7 +522,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
         payload: { storyTitle, senderId },
       }));
     },
-    [dispatchRoomAction]
+    [dispatchRoomAction],
   );
 
   // Change deck
@@ -529,7 +537,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
               isRevealed: false,
               participants: prev.participants.map((p) => ({ ...p, vote: null, hasVoted: false })),
             }
-          : prev
+          : prev,
       );
 
       dispatchRoomAction('change_deck', { deckType }, (senderId) => ({
@@ -537,7 +545,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
         payload: { deckType, senderId },
       }));
     },
-    [dispatchRoomAction]
+    [dispatchRoomAction],
   );
 
   // Toggle spectator
@@ -565,7 +573,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
                   vote: spectator ? null : p.vote,
                   hasVoted: spectator ? false : p.hasVoted,
                 }
-              : p
+              : p,
           ),
         };
       });
@@ -575,7 +583,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
         payload: { isSpectator: spectator, senderId },
       }));
     },
-    [getActiveSocketId, dispatchRoomAction]
+    [getActiveSocketId, dispatchRoomAction],
   );
 
   // Save / Update user name
@@ -614,7 +622,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
                   avatarColor: color || p.avatarColor,
                   isSpectator: spectator !== undefined ? spectator : p.isSpectator,
                 }
-              : p
+              : p,
           ),
         };
       });
@@ -644,7 +652,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
         p2pManagerRef.current.updateProfile(cleanName, color, spectator);
       }
     },
-    [getActiveSocketId]
+    [getActiveSocketId],
   );
 
   // Add demo bots for simulation (loaded lazily; cleanly detaches from network room)
@@ -673,8 +681,11 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
       }
 
       const currentSocketId = getActiveSocketId();
-      const { userName: curName, avatarColor: curColor, isSpectator: curSpectator } =
-        sessionRef.current;
+      const {
+        userName: curName,
+        avatarColor: curColor,
+        isSpectator: curSpectator,
+      } = sessionRef.current;
 
       void import('../utils/demoBots').then(({ buildSimulatedRoomState }) => {
         if (!sessionRef.current.isSimulated) return;
@@ -686,11 +697,11 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
             avatarColor: curColor,
             isSpectator: curSpectator,
             selectedCard,
-          })
+          }),
         );
       });
     },
-    [getActiveSocketId, selectedCard]
+    [getActiveSocketId, selectedCard],
   );
 
   const resetLocalProfile = useCallback(() => {

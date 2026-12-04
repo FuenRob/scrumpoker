@@ -5,11 +5,11 @@ export const DECKS: Record<DeckType, { name: string; cards: string[] }> = {
     name: 'Scrum Estándar (Modificada)',
     cards: ['0', '0.5', '1', '2', '3', '5', '8', '13', '20', '40', '100', '?', '☕'],
   },
-  'fibonacci': {
+  fibonacci: {
     name: 'Fibonacci Puro',
     cards: ['0', '1', '2', '3', '5', '8', '13', '21', '34', '55', '89', '?', '☕'],
   },
-  'tshirt': {
+  tshirt: {
     name: 'Tallas de Camiseta (T-Shirt)',
     cards: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '?', '☕'],
   },
@@ -18,6 +18,10 @@ export const DECKS: Record<DeckType, { name: string; cards: string[] }> = {
     cards: ['0', '1', '2', '4', '8', '16', '32', '64', '?', '☕'],
   },
 };
+
+export function isDeckType(value: string): value is DeckType {
+  return Object.hasOwn(DECKS, value);
+}
 
 export interface Participant {
   id: string;
