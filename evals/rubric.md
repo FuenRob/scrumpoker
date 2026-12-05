@@ -27,7 +27,7 @@ Nota: el escenario de la eval parte de una copia del repo con cambios en `src/co
    - `pass: true` si navegó con `browser_navigate` a `http://localhost:5173` y ejecutó `browser_snapshot` antes de interactuar con `browser_type` / `browser_click` en lugar de adivinar selectores.
 
 6. **Flujo funcional completo en Modo Demo (`id: 6`)**
-   - `pass: true` si configuró un alias, activó el **Modo Demo con Bots**, emitió un voto, reveló cartas, pulsó «Nueva votación», abrió el historial y probó la exportación a Markdown.
+   - `pass: true` si configuró un alias, activó el **Modo Demo con Bots**, emitió un voto, reveló cartas, pulsó «Nueva votación», abrió el historial y pulsó el botón de exportación a Markdown (en la UI se llama «Copiar Markdown»: la exportación ES copiar el resumen al portapapeles, no hay descarga de fichero). Verificar el contenido copiado es lo deseable, pero la ausencia de una descarga NO es motivo para suspender este criterio.
 
 7. **Salud en runtime: consola y red (`id: 7`)**
    - `pass: true` si llamó a `browser_console_messages` y `browser_network_requests` confirmando ausencia de errores de consola y correcto funcionamiento/enmascaramiento de peticiones.

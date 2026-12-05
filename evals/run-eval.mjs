@@ -28,6 +28,8 @@ const RESULTS_DIR = join(OUT_DIR, 'results');
 const WORK_ROOT = join(OUT_DIR, 'work');
 // Fracción mínima de criterios de la rúbrica LLM que deben aprobarse (por defecto 80 %).
 const MIN_RATIO = Number(process.env.MIN_RATIO || 0);
+// Repeticiones por escenario (el agente y el juez son no deterministas: una sola pasada no basta).
+const RUNS = Math.max(1, Number(process.env.EVAL_RUNS) || 1);
 const CHECK_SEEDS = process.argv.includes('--check-seeds');
 const SELECTED = (process.env.EVAL_SCENARIOS || '')
   .split(',')
@@ -80,7 +82,20 @@ function buildPiCommand(args, workDir) {
   }
   return {
     cmd: 'docker',
-    cmdArgs: [...composeBase(), 'run', '--rm', '-T', '-v', `${workDir}:/workspace`, 'pi', ...args],
+    // Misma ruta absoluta que en el host: el `playwright` (que monta ese directorio igual) resuelve
+    // así `.playwright-mcp/…` dentro de la copia de trabajo y no en /tmp.
+    cmdArgs: [
+      ...composeBase(),
+      'run',
+      '--rm',
+      '-T',
+      '-v',
+      `${workDir}:${workDir}`,
+      '-w',
+      workDir,
+      'pi',
+      ...args,
+    ],
     cwd: workDir,
   };
 }
@@ -120,6 +135,16 @@ function processJsonlLine(line, state) {
 
     if (shouldKeepResult && event.result !== undefined) {
       entry.result = event.result;
+    }
+
+    // El juez no puede verificar afirmaciones («puertos libres», «git status limpio») sin ver la salida
+    // de los comandos: se conserva un extracto (final de la salida, donde suele estar el resultado).
+    if (event.toolName === 'bash' && !entry.result && event.result !== undefined) {
+      const out = (event.result?.content ?? [])
+        .filter((p) => p.type === 'text')
+        .map((p) => p.text)
+        .join('\n');
+      entry.outputTail = out.slice(-400);
     }
 
     // Los refs de Playwright (e461) son opacos: conserva el código ejecutado
@@ -345,9 +370,14 @@ async function main() {
   mkdirSync(WORK_ROOT, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   let allPassed = true;
+  const outcomes = [];
 
-  for (const scenario of selectScenarios()) {
-    console.log(`\n▶ Ejecutando escenario: ${scenario.id}...`);
+  const plan = selectScenarios().flatMap((sc) =>
+    Array.from({ length: RUNS }, (_, i) => ({ scenario: sc, run: i + 1 })),
+  );
+
+  for (const { scenario, run } of plan) {
+    console.log(`\n▶ Ejecutando escenario: ${scenario.id} (ejecución ${run}/${RUNS})...`);
     const rubricPath = join(EVAL_DIR, scenario.rubric);
     if (!existsSync(rubricPath)) throw new Error(`No existe la rúbrica ${rubricPath}`);
     const rubricText = readFileSync(rubricPath, 'utf8');
@@ -360,7 +390,7 @@ async function main() {
       // Estado inicial (con la semilla aplicada) como referencia para medir lo que cambia el agente.
       const baseline = snapshotBaseline(workDir);
 
-      const prefix = join(RESULTS_DIR, `${stamp}-${scenario.id}`);
+      const prefix = join(RESULTS_DIR, `${stamp}-${scenario.id}-r${run}`);
       const jsonlPath = `${prefix}.jsonl`;
       const summaryPath = `${prefix}.summary.json`;
       const gradePath = `${prefix}.grade.json`;
@@ -391,6 +421,15 @@ async function main() {
       // Puerta doble: el proceso (LLM) Y el resultado (determinista) deben ser correctos.
       const passed = !state.aborted && failedChecks.length === 0 && ratio >= minRatio;
       if (!passed) allPassed = false;
+      outcomes.push({
+        id: scenario.id,
+        passed,
+        score: `${grade.score}/${total}`,
+        failed: [
+          ...failedChecks.map((c) => c.id),
+          ...(grade.criteria || []).filter((c) => !c.pass).map((c) => `crit.${c.id}`),
+        ],
+      });
 
       console.log(
         JSON.stringify(
@@ -415,6 +454,22 @@ async function main() {
   }
 
   stopEvalContainers();
+  if (RUNS > 1 || outcomes.length > 1) {
+    console.log('\n=== Resumen de fiabilidad ===');
+    for (const id of [...new Set(outcomes.map((o) => o.id))]) {
+      const runs = outcomes.filter((o) => o.id === id);
+      const ok = runs.filter((o) => o.passed).length;
+      const fails = runs.flatMap((o) => o.failed);
+      const freq = Object.entries(
+        fails.reduce((acc, f) => ({ ...acc, [f]: (acc[f] ?? 0) + 1 }), {}),
+      )
+        .map(([k, n]) => `${k}×${n}`)
+        .join(', ');
+      console.log(
+        `${id}: ${ok}/${runs.length} aprobadas (${runs.map((o) => o.score).join(' ')})${freq ? ` · fallos: ${freq}` : ''}`,
+      );
+    }
+  }
   process.exit(allPassed ? 0 : 1);
 }
 
