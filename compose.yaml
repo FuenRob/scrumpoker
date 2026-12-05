@@ -1,0 +1,51 @@
+services:
+  playwright:
+    # Fijada por digest (reproducible); Dependabot la propone para actualizar.
+    image: mcr.microsoft.com/playwright/mcp@sha256:2dfc17e08e8db54678ec965ce9ffb4100be0aa68135774d761bac9035ceb6668
+    pull_policy: missing
+    init: true
+    stdin_open: true
+    entrypoint: ['sh', '-c']
+    command:
+      - >-
+        node /bridge/localhost-bridge.mjs &
+        exec node /app/cli.js --headless --browser chromium --no-sandbox
+        --port 8931 --host 0.0.0.0
+    user: '1000:1000'
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    volumes:
+      - ./docker/localhost-bridge.mjs:/bridge/localhost-bridge.mjs:ro
+      # Capturas y artefactos de .playwright-mcp/ visibles en el host (mismo path en host y
+      # contenedor). Solo este repo, no todo ~/projects.
+      - ${SCRUMPOKER_DIR:-${HOME}/projects/scrumpoker}:${SCRUMPOKER_DIR:-${HOME}/projects/scrumpoker}
+      # Copias de trabajo del eval (mismo path en host y contenedor)
+      - ${EVAL_OUT_DIR:-${HOME}/pi-evals/scrumpoker}/work:${EVAL_OUT_DIR:-${HOME}/pi-evals/scrumpoker}/work
+    ports:
+      # Solo loopback: el servidor MCP no tiene autenticación y controla un navegador.
+      - '127.0.0.1:8931:8931'
+
+  pi:
+    build:
+      context: .
+      dockerfile: Dockerfile.pi
+    depends_on:
+      - playwright
+    network_mode: 'service:playwright'
+    # No root: los ficheros que cree el agente en el bind mount no quedan como root.
+    user: '1000:1000'
+    stdin_open: true
+    tty: true
+    # Las variables se leen de `.env` (ver .env.example); si ya existen en tu shell, estas mandan.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - OPENROUTER_API_KEY
+    volumes:
+      - .:/workspace
+      - pi-agent-home-v2:/home/node/.pi/agent
+
+volumes:
+  # v2: el volumen anterior pertenecía a root; este hereda el propietario `node` de la imagen.
+  pi-agent-home-v2:

@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import {
   createRoom,
   hydrateRoomFromState,
@@ -8,8 +9,8 @@ import {
   resetVotesInRoom,
   changeNameInRoom,
   sanitizeRoomState,
-} from '../src/utils/roomEngine.ts';
-import { escapeMarkdownCell } from '../src/utils/validation.ts';
+} from '../../src/utils/roomEngine.ts';
+import { escapeMarkdownCell } from '../../src/utils/validation.ts';
 
 console.log('--- Testing Room Engine & State Synchronization ---');
 
@@ -43,7 +44,8 @@ const aliceInBobView1 = bobView1.participants.find((p) => p.id === 'user-1');
 const bobInBobView1 = bobView1.participants.find((p) => p.id === 'user-2');
 
 if (!aliceInBobView1.hasVoted) throw new Error('Alice should be marked as hasVoted');
-if (aliceInBobView1.vote !== null) throw new Error('Alice vote should be SECRET to Bob before reveal');
+if (aliceInBobView1.vote !== null)
+  throw new Error('Alice vote should be SECRET to Bob before reveal');
 if (bobInBobView1.hasVoted) throw new Error('Bob has not voted yet');
 
 // Check sanitized state for Alice (Alice should see her own vote)
@@ -60,7 +62,8 @@ castVoteInRoom(room, 'user-2', '5');
 const record = revealVotesInRoom(room);
 if (!record) throw new Error('Expected history record');
 if (record.average !== 5) throw new Error(`Expected average 5, got ${record.average}`);
-if (record.agreementPercentage !== 100) throw new Error(`Expected agreement 100%, got ${record.agreementPercentage}%`);
+if (record.agreementPercentage !== 100)
+  throw new Error(`Expected agreement 100%, got ${record.agreementPercentage}%`);
 
 const bobViewRevealed = sanitizeRoomState(room, 'user-2');
 const aliceRevealed = bobViewRevealed.participants.find((p) => p.id === 'user-1');
@@ -100,12 +103,17 @@ addUserToRoom(room, {
 
 const bobReloadedView = sanitizeRoomState(room, 'user-2-reloaded');
 if (bobReloadedView.participants.length !== 1) {
-  throw new Error(`Expected exactly 1 participant after Bob reloaded, got ${bobReloadedView.participants.length}`);
+  throw new Error(
+    `Expected exactly 1 participant after Bob reloaded, got ${bobReloadedView.participants.length}`,
+  );
 }
 const singleBob = bobReloadedView.participants[0];
-if (singleBob.name !== 'Bob') throw new Error(`Expected participant to be Bob, got ${singleBob.name}`);
-if (singleBob.id !== 'user-2-reloaded') throw new Error('Expected socket ID to be updated to new socket');
-if (singleBob.vote !== '8') throw new Error(`Expected vote '8' to be preserved across reload, got ${singleBob.vote}`);
+if (singleBob.name !== 'Bob')
+  throw new Error(`Expected participant to be Bob, got ${singleBob.name}`);
+if (singleBob.id !== 'user-2-reloaded')
+  throw new Error('Expected socket ID to be updated to new socket');
+if (singleBob.vote !== '8')
+  throw new Error(`Expected vote '8' to be preserved across reload, got ${singleBob.vote}`);
 console.log('✓ Anti-duplication & vote preservation on reload verified');
 
 // 9. Guest joins shared room and votes - guest view must show vote to guest, secret to host
@@ -131,13 +139,17 @@ castVoteInRoom(sharedRoom, 'guest-socket-2', '13');
 const guestView = sanitizeRoomState(sharedRoom, 'guest-socket-2');
 const guestSelf = guestView.participants.find((p) => p.id === 'guest-socket-2');
 if (!guestSelf.hasVoted) throw new Error('Guest should have hasVoted=true');
-if (guestSelf.vote !== '13') throw new Error(`Guest should see their own vote '13', got: ${guestSelf.vote}`);
+if (guestSelf.vote !== '13')
+  throw new Error(`Guest should see their own vote '13', got: ${guestSelf.vote}`);
 
 // Check host's view: host should know guest voted, but vote value must be hidden (null)
 const hostView = sanitizeRoomState(sharedRoom, 'host-socket-1');
 const guestInHostView = hostView.participants.find((p) => p.id === 'guest-socket-2');
 if (!guestInHostView.hasVoted) throw new Error('Host should see guest hasVoted=true');
-if (guestInHostView.vote !== null) throw new Error(`Guest vote should be hidden from host before reveal, got: ${guestInHostView.vote}`);
+if (guestInHostView.vote !== null)
+  throw new Error(
+    `Guest vote should be hidden from host before reveal, got: ${guestInHostView.vote}`,
+  );
 console.log('✓ Guest vote visibility to self and secrecy to host verified');
 
 // 10. Hydrate room from state on P2P host migration & avatarColor update
@@ -181,7 +193,9 @@ addUserToRoom(secRoom, {
 
 const secView = sanitizeRoomState(secRoom, 'socket-carlos-1');
 if (secView.participants.length !== 2) {
-  throw new Error(`Expected both Carlos users to coexist (2 participants), got ${secView.participants.length}`);
+  throw new Error(
+    `Expected both Carlos users to coexist (2 participants), got ${secView.participants.length}`,
+  );
 }
 if (secRoom.hostSocketId !== 'socket-carlos-1') {
   throw new Error('Host role must NOT be hijacked by another user with the same name');
@@ -192,7 +206,9 @@ if (carlos1?.vote !== '13') {
   throw new Error('Original Carlos vote must not be overwritten');
 }
 if (carlos2?.avatarColor !== '#6366f1') {
-  throw new Error(`Expected invalid avatarColor to be sanitized to #6366f1, got ${carlos2?.avatarColor}`);
+  throw new Error(
+    `Expected invalid avatarColor to be sanitized to #6366f1, got ${carlos2?.avatarColor}`,
+  );
 }
 
 // 12. Security: Reject invalid votes not in the active deck
@@ -206,6 +222,13 @@ const escapedMd = escapeMarkdownCell('US-10 | Inyección\nNueva línea');
 if (escapedMd !== 'US-10 \\| Inyección Nueva línea') {
   throw new Error(`Unexpected escaped markdown cell: ${escapedMd}`);
 }
-console.log('✓ Security checks (anti-hijacking, vote validation, color sanitization, Markdown escaping) verified');
+console.log(
+  '✓ Security checks (anti-hijacking, vote validation, color sanitization, Markdown escaping) verified',
+);
 
 console.log('--- ALL ROOM ENGINE TESTS PASSED! ---');
+
+// Barra invertida: se escapa antes que `|` para que no pueda "comerse" el escape del separador.
+assert.equal(escapeMarkdownCell('a\\|b'), 'a\\\\\\|b');
+assert.equal(escapeMarkdownCell('C:\\ruta'), 'C:\\\\ruta');
+console.log('✓ escapeMarkdownCell escapes backslashes and pipes');

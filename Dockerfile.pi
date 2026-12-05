@@ -1,0 +1,21 @@
+FROM node:26-bookworm-slim
+
+ARG PNPM_VERSION=11.22.0
+ARG PI_VERSION=1.8.0
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends bash ca-certificates git ripgrep lsof \
+  && rm -rf /var/lib/apt/lists/*
+
+# Corepack ya no se distribuye con Node >= 25: pnpm se instala con npm.
+RUN npm install -g --ignore-scripts pnpm@${PNPM_VERSION} @earendil-works/pi-coding-agent@${PI_VERSION}
+
+# Usuario no root (uid 1000 = usuario habitual del host): los ficheros que cree el agente
+# en el bind mount del repo no quedan como root. El directorio del agente se crea ya con
+# su propietario para que el volumen con nombre lo herede.
+RUN mkdir -p /workspace /home/node/.pi/agent \
+  && chown -R node:node /workspace /home/node/.pi
+USER node
+ENV HOME=/home/node
+WORKDIR /workspace
+ENTRYPOINT ["pi"]

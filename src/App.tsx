@@ -1,30 +1,33 @@
-import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
+import { useState, useCallback, lazy, Suspense } from 'react';
 import { useScrumPoker } from './hooks/useScrumPoker';
 import { useTheme } from './hooks/useTheme';
+import { useToasts } from './hooks/useToasts';
+import { usePopState } from './hooks/usePopState';
+import { useAutoJoin } from './hooks/useAutoJoin';
 import { getStoredUserName, getStoredCrabMode, setStoredCrabMode } from './utils/storage';
 import { generateSecureId } from './utils/validation';
 import { Lobby } from './components/Lobby';
 import { Header } from './components/Header';
 import { PokerTable } from './components/PokerTable';
 import { CardDeck } from './components/CardDeck';
-import { Toast, type ToastMessage } from './components/Toast';
+import { Toast } from './components/Toast';
 import type { LegalTab } from './components/LegalModal';
 import type { DeckType } from './types';
 
 const StatsPanel = lazy(() =>
-  import('./components/StatsPanel').then((m) => ({ default: m.StatsPanel }))
+  import('./components/StatsPanel').then((m) => ({ default: m.StatsPanel })),
 );
 const HistoryDrawer = lazy(() =>
-  import('./components/HistoryDrawer').then((m) => ({ default: m.HistoryDrawer }))
+  import('./components/HistoryDrawer').then((m) => ({ default: m.HistoryDrawer })),
 );
 const NameModal = lazy(() =>
-  import('./components/NameModal').then((m) => ({ default: m.NameModal }))
+  import('./components/NameModal').then((m) => ({ default: m.NameModal })),
 );
 const LegalModal = lazy(() =>
-  import('./components/LegalModal').then((m) => ({ default: m.LegalModal }))
+  import('./components/LegalModal').then((m) => ({ default: m.LegalModal })),
 );
 const CrabSwarm = lazy(() =>
-  import('./components/CrabSwarm').then((m) => ({ default: m.CrabSwarm }))
+  import('./components/CrabSwarm').then((m) => ({ default: m.CrabSwarm })),
 );
 
 // Extract roomId from URL (?room=xyz or hash /#/room/xyz)
@@ -54,7 +57,8 @@ function getLegalTabFromUrl(): LegalTab | null {
   if (hash.includes('privacidad') || hash.includes('privacy')) return 'privacy';
   if (hash.includes('cookies') || hash.includes('cookie')) return 'cookies';
   if (hash.includes('terminos') || hash.includes('terms')) return 'terms';
-  if (hash.includes('aviso') || hash.includes('legal-notice') || hash.includes('aviso-legal')) return 'notice';
+  if (hash.includes('aviso') || hash.includes('legal-notice') || hash.includes('aviso-legal'))
+    return 'notice';
 
   return null;
 }
@@ -65,27 +69,8 @@ export function App() {
   const [legalTab, setLegalTab] = useState<LegalTab | null>(getLegalTabFromUrl);
   const [isNameModalOpen, setIsNameModalOpen] = useState<boolean>(() => !getStoredUserName());
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [crabMode, setCrabMode] = useState<boolean>(getStoredCrabMode);
-  const toastTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-
-  useEffect(() => {
-    const timers = toastTimersRef.current;
-    return () => {
-      timers.forEach((timer) => clearTimeout(timer));
-      timers.clear();
-    };
-  }, []);
-
-  const addToast = useCallback((type: 'success' | 'error' | 'info', text: string) => {
-    const id = `toast_${Date.now()}_${generateSecureId(4)}`;
-    setToasts((prev) => [...prev, { id, type, text }]);
-    const timer = setTimeout(() => {
-      toastTimersRef.current.delete(id);
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3500);
-    toastTimersRef.current.set(id, timer);
-  }, []);
+  const { toasts, addToast, removeToast } = useToasts();
 
   const toggleCrabMode = useCallback(() => {
     const next = !crabMode;
@@ -97,15 +82,6 @@ export function App() {
       addToast('info', '☕ Modo cangrejo desactivado. Has vuelto al café tradicional.');
     }
   }, [crabMode, addToast]);
-
-  const removeToast = useCallback((id: string) => {
-    const timer = toastTimersRef.current.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      toastTimersRef.current.delete(id);
-    }
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
 
   const {
     roomId,
@@ -136,31 +112,28 @@ export function App() {
   } = useScrumPoker({ initialRoomId: urlRoomId });
 
   // Listen for browser back/forward buttons
-  useEffect(() => {
-    const handlePopState = () => {
-      const current = getRoomIdFromUrl();
-      setUrlRoomId(current);
-      if (current && current !== roomId) {
-        joinRoom(current);
-      } else if (!current && roomId) {
-        leaveRoom();
-      }
-      setLegalTab(getLegalTabFromUrl());
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+  const handlePopState = useCallback(() => {
+    const current = getRoomIdFromUrl();
+    setUrlRoomId(current);
+    if (current && current !== roomId) {
+      joinRoom(current);
+    } else if (!current && roomId) {
+      leaveRoom();
+    }
+    setLegalTab(getLegalTabFromUrl());
   }, [roomId, joinRoom, leaveRoom]);
+  usePopState(handlePopState);
 
   // If user arrives directly via a shared link and already has a name, enter immediately
-  useEffect(() => {
-    if (
-      urlRoomId &&
-      userName &&
-      (roomId !== urlRoomId || (!roomState && !isJoining && !joinError))
-    ) {
-      joinRoom(urlRoomId);
-    }
-  }, [urlRoomId, roomId, roomState, isJoining, joinError, userName, joinRoom]);
+  useAutoJoin({
+    urlRoomId,
+    roomId,
+    hasRoomState: !!roomState,
+    isJoining,
+    joinError,
+    userName,
+    joinRoom,
+  });
 
   // Sync URL when roomId changes
   const updateUrl = useCallback((newRoomId: string | null) => {
@@ -192,7 +165,7 @@ export function App() {
       joinRoom(newRoomId, roomName, deckType);
       addToast('success', '¡Sala privada creada! Comparte el enlace con tu equipo.');
     },
-    [userName, updateUrl, joinRoom, addToast]
+    [userName, updateUrl, joinRoom, addToast],
   );
 
   const handleJoinRoom = useCallback(
@@ -205,7 +178,7 @@ export function App() {
       updateUrl(targetRoomId);
       joinRoom(targetRoomId);
     },
-    [userName, updateUrl, joinRoom]
+    [userName, updateUrl, joinRoom],
   );
 
   const handleLeaveRoom = useCallback(() => {
@@ -241,7 +214,7 @@ export function App() {
         joinRoom(targetRoom, undefined, undefined, name);
       }
     },
-    [saveUserName, addToast, urlRoomId, roomId, updateUrl, joinRoom]
+    [saveUserName, addToast, urlRoomId, roomId, updateUrl, joinRoom],
   );
 
   const handleAddBotsInRoom = useCallback(() => {

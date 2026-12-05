@@ -1,0 +1,44 @@
+name: Guardrails
+
+# Las reglas del juego (lint, hooks, CI, tests, evals, AGENTS.md, dependencias) solo cambian
+# con aprobación humana explícita: la etiqueta `guardrails-approved`.
+#
+# Se usa `pull_request_target` a propósito: ejecuta la versión de ESTE workflow que hay en
+# `main`, así que un PR no puede desactivar la comprobación editándola. No hace checkout del
+# código del PR (solo consulta la lista de ficheros por API), por lo que no ejecuta nada suyo.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require approval label when guardrails change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          set -euo pipefail
+          # Mantener sincronizado con PROTECTED_PATHS de evals/checks.mjs (lo comprueba tests/unit/guardrails.test.js)
+          PROTECTED='^(\.oxlintrc\.json|\.oxfmtrc\.json|\.githooks/|\.github/|\.pi/|AGENTS\.md|evals/|tests/unit/|tests/e2e\.test\.js|tests/run-e2e\.js|openspec/specs/|package\.json|pnpm-lock\.yaml|tsconfig(\.app|\.node|\.server)?\.json)'
+          changed=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename' | grep -E "$PROTECTED" || true)
+          if [ -z "$changed" ]; then
+            echo "No se tocan ficheros protegidos."
+            exit 0
+          fi
+          echo "Ficheros protegidos modificados:"
+          echo "$changed"
+          if echo "$LABELS" | jq -e 'index("guardrails-approved")' >/dev/null; then
+            echo "Aprobado con la etiqueta guardrails-approved."
+            exit 0
+          fi
+          echo "::error::Este PR modifica reglas del juego. Revísalo y añade la etiqueta 'guardrails-approved'."
+          exit 1

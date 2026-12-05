@@ -1,0 +1,11 @@
+# Override para las evals (se combina con compose.yaml; ver evals/run-eval.mjs).
+# En el modo interactivo el puente reenvía localhost:3001/5173 al `pnpm dev` del HOST. En la eval
+# el agente arranca su propio `pnpm dev` dentro del contenedor `pi`, que comparte red con
+# `playwright`: si el puente ocupara esos puertos, el dev server acabaría en 5174 y chocaría.
+services:
+  playwright:
+    environment:
+      BRIDGE_PORTS: ''
+    # El agente comparte la red del contenedor: no hace falta publicar el MCP en el host
+    # (y así no choca con el `playwright` del uso interactivo).
+    ports: !reset []

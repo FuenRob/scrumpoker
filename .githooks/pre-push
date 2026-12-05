@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+echo "▶ [pre-push] Ejecutando guardrails deterministas (pnpm verify)..."
+pnpm verify
+
+if command -v openspec >/dev/null 2>&1 && [[ -d openspec ]]; then
+  echo "▶ [pre-push] Validando specs de OpenSpec..."
+  openspec validate --all --strict
+else
+  echo "⚠️  [pre-push] OpenSpec no está instalado; se omite la validación de specs."
+fi
+
+# Las evals del agente (usan un LLM, tardan y cuestan tokens) NO se ejecutan aquí:
+#  - semillas (sin LLM): job `seeds` de .github/workflows/evals.yml en cada PR que toque evals/.pi/AGENTS.md
+#  - eval real: manual (`pnpm evals`) o workflow_dispatch del mismo workflow, con aprobación de un responsable
+
+echo "✅ [pre-push] Todas las comprobaciones pasaron."

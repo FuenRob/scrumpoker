@@ -27,9 +27,15 @@ export const Toast: React.FC<ToastProps> = ({ toasts, onDismiss }) => {
           className="pointer-events-auto flex items-center justify-between p-3.5 rounded-xl shadow-lg border border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-900/95 text-zinc-800 dark:text-zinc-200 backdrop-blur-md animate-slide-in-bottom transition-colors duration-150"
         >
           <div className="flex items-center gap-2.5">
-            {toast.type === 'success' && <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 stroke-[1.8]" />}
-            {toast.type === 'error' && <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 stroke-[1.8]" />}
-            {toast.type === 'info' && <Info className="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0 stroke-[1.8]" />}
+            {toast.type === 'success' && (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 stroke-[1.8]" />
+            )}
+            {toast.type === 'error' && (
+              <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 stroke-[1.8]" />
+            )}
+            {toast.type === 'info' && (
+              <Info className="w-4 h-4 text-zinc-500 dark:text-zinc-400 shrink-0 stroke-[1.8]" />
+            )}
             <span className="text-xs font-light">{toast.text}</span>
           </div>
           <button

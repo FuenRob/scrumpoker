@@ -37,7 +37,7 @@ export function createRoom(
   id: string,
   name?: string,
   deckType: DeckType = 'modified-fibonacci',
-  hostSocketId = ''
+  hostSocketId = '',
 ): InternalRoom {
   const cleanId = sanitizeRoomId(id) || 'default';
   return {
@@ -55,7 +55,8 @@ export function createRoom(
 export function hydrateRoomFromState(state: RoomState, hostSocketId: string): InternalRoom {
   const room = createRoom(state.roomId, state.roomName, state.deckType, hostSocketId);
   room.storyTitle = sanitizeStoryTitle(state.storyTitle);
-  room.isRevealed = !!state.isRevealed;
+  // El estado puede venir de un peer no confiable: los tipos TS no existen en runtime.
+  room.isRevealed = (state.isRevealed as unknown) === true;
   room.history = Array.isArray(state.history) ? state.history.slice(0, 20) : [];
 
   if (Array.isArray(state.participants)) {
@@ -65,7 +66,7 @@ export function hydrateRoomFromState(state: RoomState, hostSocketId: string): In
         socketId: p.id,
         name: sanitizeUserName(p.name),
         avatarColor: sanitizeAvatarColor(p.avatarColor),
-        isSpectator: !!p.isSpectator,
+        isSpectator: (p.isSpectator as unknown) === true,
         vote: isValidVoteForDeck(p.vote, room.deckType) ? p.vote : null,
       });
     }
@@ -168,7 +169,7 @@ export function addUserToRoom(
     avatarColor?: string;
     isSpectator?: boolean;
     vote?: string | null;
-  }
+  },
 ): boolean {
   const cleanName = sanitizeUserName(user.name);
   const cleanNameLower = cleanName.toLowerCase();
@@ -198,7 +199,9 @@ export function addUserToRoom(
   const vote = isValidVoteForDeck(rawVote, room.deckType) ? rawVote : null;
   const avatarColor = sanitizeAvatarColor(user.avatarColor || prevUser?.avatarColor);
   const isSpectator =
-    user.isSpectator !== undefined ? !!user.isSpectator : (prevUser?.isSpectator ?? false);
+    user.isSpectator !== undefined
+      ? (user.isSpectator as unknown) === true
+      : (prevUser?.isSpectator ?? false);
 
   // If the socketId has changed (e.g. page refresh), remove the old entry
   if (existingKey && existingKey !== user.socketId) {
@@ -251,11 +254,7 @@ export function removeUserFromRoom(room: InternalRoom, socketOrUserId: string): 
   return true;
 }
 
-export function castVoteInRoom(
-  room: InternalRoom,
-  socketId: string,
-  vote: unknown
-): boolean {
+export function castVoteInRoom(room: InternalRoom, socketId: string, vote: unknown): boolean {
   if (room.isRevealed) return false;
   if (!isValidVoteForDeck(vote, room.deckType)) return false;
 
@@ -304,7 +303,7 @@ export function changeDeckInRoom(room: InternalRoom, deckType: unknown): boolean
 export function toggleSpectatorInRoom(
   room: InternalRoom,
   socketId: string,
-  isSpectator: unknown
+  isSpectator: unknown,
 ): boolean {
   if (typeof isSpectator !== 'boolean') return false;
   const user = findUserInRoom(room, socketId);
@@ -320,7 +319,7 @@ export function changeNameInRoom(
   room: InternalRoom,
   socketId: string,
   name: unknown,
-  avatarColor?: unknown
+  avatarColor?: unknown,
 ): boolean {
   if (typeof name !== 'string') return false;
   const user = findUserInRoom(room, socketId);

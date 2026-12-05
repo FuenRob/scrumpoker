@@ -1,0 +1,12 @@
+# Las "reglas del juego" requieren revisión humana (ver .github/workflows/guardrails.yml).
+/.github/        @FuenRob
+/.githooks/      @FuenRob
+/.pi/            @FuenRob
+/evals/          @FuenRob
+/AGENTS.md       @FuenRob
+/.oxlintrc.json  @FuenRob
+/.oxfmtrc.json   @FuenRob
+/tests/unit/     @FuenRob
+/openspec/specs/ @FuenRob
+/package.json    @FuenRob
+/pnpm-lock.yaml  @FuenRob

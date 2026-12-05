@@ -1,10 +1,5 @@
 import React from 'react';
-import {
-  FileText,
-  ShieldCheck,
-  Cookie,
-  Scale,
-} from 'lucide-react';
+import { FileText, ShieldCheck, Cookie, Scale } from 'lucide-react';
 import type { LegalTab } from './LegalModal';
 
 interface PreFooterProps {
@@ -54,7 +49,13 @@ export const PreFooter: React.FC<PreFooterProps> = ({ onOpenLegal }) => {
           <span className="hidden sm:inline">·</span>
           <div className="flex items-center gap-1">
             <span>Hecho con</span>
-            <span className="text-rose-500 select-none inline-block" role="img" aria-label="corazón">❤️</span>
+            <span
+              className="text-rose-500 select-none inline-block"
+              role="img"
+              aria-label="corazón"
+            >
+              ❤️
+            </span>
             <span>por</span>
             <a
               href="https://github.com/FuenRob"

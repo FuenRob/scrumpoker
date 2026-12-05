@@ -5,11 +5,7 @@ const LOCAL_DEV_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]']);
 export function isLoopbackIp(ip?: string): boolean {
   if (!ip) return false;
   const normalized = ip.trim().toLowerCase();
-  return (
-    normalized === '127.0.0.1' ||
-    normalized === '::1' ||
-    normalized === '::ffff:127.0.0.1'
-  );
+  return normalized === '127.0.0.1' || normalized === '::1' || normalized === '::ffff:127.0.0.1';
 }
 
 export function isPrivateDevHostname(hostname: string): boolean {
@@ -43,7 +39,7 @@ export function parseAllowedOrigins(raw?: string): Set<string> {
 
 export function shouldTrustProxy(
   remoteAddress: string | undefined,
-  trustProxyEnv: string | undefined
+  trustProxyEnv: string | undefined,
 ): boolean {
   if (trustProxyEnv === 'true' || trustProxyEnv === '1') return true;
   if (trustProxyEnv === 'false' || trustProxyEnv === '0') return false;
@@ -52,7 +48,7 @@ export function shouldTrustProxy(
 
 export function getClientIp(
   req: Pick<http.IncomingMessage, 'headers' | 'socket'>,
-  trustProxyEnv?: string
+  trustProxyEnv?: string,
 ): string {
   const remoteAddress = req.socket?.remoteAddress || 'unknown';
   if (!shouldTrustProxy(remoteAddress, trustProxyEnv)) {
@@ -81,7 +77,7 @@ export function getClientIp(
 
 export function getEffectiveHost(
   req: Pick<http.IncomingMessage, 'headers' | 'socket'>,
-  trustProxyEnv?: string
+  trustProxyEnv?: string,
 ): string | undefined {
   const remoteAddress = req.socket?.remoteAddress;
   if (shouldTrustProxy(remoteAddress, trustProxyEnv)) {
@@ -100,7 +96,7 @@ export function isOriginAllowed(
     allowedOrigins: Set<string>;
     requestHost?: string;
     isProduction: boolean;
-  }
+  },
 ): boolean {
   // Non-browser requests (health checks, server-to-server, Node Socket.IO clients) send no Origin
   if (!originHeader) return true;

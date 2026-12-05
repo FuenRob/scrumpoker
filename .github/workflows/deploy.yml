@@ -20,12 +20,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
 
       - name: Install pnpm
         run: npm install -g pnpm@11.22.0
@@ -39,28 +39,31 @@ jobs:
       - name: Run linter
         run: pnpm lint
 
-      - name: Run tests
+      - name: Check formatting
+        run: pnpm format:check
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Run unit tests
         run: pnpm test
 
       - name: Run Socket.IO integration test
-        run: |
-          PORT=3001 pnpm start >/tmp/scrumpoker-server.log 2>&1 &
-          SERVER_PID=$!
-          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
-          for i in {1..30}; do
-            if curl -fsS http://127.0.0.1:3001/api/health >/dev/null; then
-              break
-            fi
-            sleep 1
-          done
-          curl -fsS http://127.0.0.1:3001/api/health
-          SERVER_URL=http://127.0.0.1:3001 timeout 45s pnpm test:e2e
+        # tests/run-e2e.js levanta y detiene su propio servidor efímero
+        run: pnpm test:e2e
 
       - name: Build frontend (Socket.IO mode)
         env:
           BASE_PATH: /
           VITE_P2P: 'false'
         run: pnpm run build
+
+      - name: Build P2P mode (dual connectivity)
+        env:
+          VITE_P2P: 'true'
+        run: |
+          pnpm exec vite build --outDir /tmp/scrumpoker-p2p-dist --emptyOutDir
+          ls /tmp/scrumpoker-p2p-dist/assets/ | grep -q '^p2pRoom-.*\.js$'
 
       - name: Package static frontend and Node backend
         run: |
@@ -70,7 +73,7 @@ jobs:
           tar -czf release.tgz -C release .
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: scrumpoker-release
           path: release.tgz
@@ -84,7 +87,7 @@ jobs:
 
     steps:
       - name: Download artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: scrumpoker-release
 
