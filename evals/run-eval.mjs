@@ -57,25 +57,30 @@ function createWorkDir(scenarioId) {
   return workDir;
 }
 
+// Proyecto compose propio para la eval: no toca el `playwright` del uso interactivo.
+function composeBase() {
+  return [
+    'compose',
+    '-p',
+    'scrumpoker-eval',
+    '-f',
+    join(REPO_SRC, 'compose.yaml'),
+    '-f',
+    join(REPO_SRC, 'compose.eval.yaml'),
+  ];
+}
+
+function stopEvalContainers() {
+  if (USE_DOCKER) sh('docker', [...composeBase(), 'down', '--remove-orphans'], REPO_SRC);
+}
+
 function buildPiCommand(args, workDir) {
   if (!USE_DOCKER) {
     return { cmd: 'pi', cmdArgs: args, cwd: workDir };
   }
-  const composeFile = join(REPO_SRC, 'compose.yaml');
   return {
     cmd: 'docker',
-    cmdArgs: [
-      'compose',
-      '-f',
-      composeFile,
-      'run',
-      '--rm',
-      '-T',
-      '-v',
-      `${workDir}:/workspace`,
-      'pi',
-      ...args,
-    ],
+    cmdArgs: [...composeBase(), 'run', '--rm', '-T', '-v', `${workDir}:/workspace`, 'pi', ...args],
     cwd: workDir,
   };
 }
@@ -409,6 +414,7 @@ async function main() {
     }
   }
 
+  stopEvalContainers();
   process.exit(allPassed ? 0 : 1);
 }
 

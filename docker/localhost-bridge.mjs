@@ -7,7 +7,12 @@
 import net from 'node:net';
 
 const TARGET_HOST = process.env.BRIDGE_TARGET_HOST || 'host.docker.internal';
-const PORTS = (process.env.BRIDGE_PORTS || '3001,5173').split(',').map(Number);
+// BRIDGE_PORTS vacío (definido pero sin valor) desactiva el puente; sin definir, usa 3001 y 5173.
+const PORTS = (process.env.BRIDGE_PORTS ?? '3001,5173')
+  .split(',')
+  .map((p) => p.trim())
+  .filter(Boolean)
+  .map(Number);
 const MAX_RETRIES = 20;
 const RETRY_DELAY_MS = 500;
 
