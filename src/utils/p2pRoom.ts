@@ -1,4 +1,4 @@
-import { Peer, type DataConnection, type PeerJSOption } from 'peerjs';
+import type { DataConnection, Peer } from 'peerjs';
 import type { DeckType, RoomState } from '../types';
 import { isP2PMessage, sanitizeIncomingRoomState, type P2PMessage } from './p2pProtocol';
 import {
@@ -18,26 +18,6 @@ import {
 } from './roomEngine';
 import { generateSecureId, isPlainObject, sanitizeRoomId, sanitizeUserId } from './validation';
 
-const PEER_OPTIONS: PeerJSOption = {
-  debug: 0, // LogLevel.Disabled (el enum no se exporta en runtime)
-  config: {
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:global.stun.twilio.com:3478' },
-    ],
-  },
-};
-
-/**
- * `Peer` tipa su segundo argumento como la clase `PeerOptions`, que peerjs solo declara en
- * su .d.ts (no se exporta en runtime y no se puede instanciar). `PeerJSOption` es su contrato
- * estructural real, así que esta es la única aserción necesaria y está acotada aquí.
- */
-function createPeer(id: string): Peer {
-  // oxlint-disable-next-line typescript/no-unsafe-class-instance-assignment
-  return new Peer(id, PEER_OPTIONS);
-}
-
 const MAX_HOST_RETRIES = 3;
 const P2P_RATE_LIMIT_WINDOW_MS = 5000;
 const P2P_RATE_LIMIT_MAX_EVENTS = 60;
@@ -52,6 +32,8 @@ export interface P2PRoomOptions {
   deckType?: DeckType;
   isHostIntent?: boolean;
   initialState?: RoomState | null;
+  /** Fábrica del `Peer` (WebRTC). Inyectada para poder simular la red en los tests. */
+  createPeer: (id: string) => Peer;
   onStateChange: (state: RoomState) => void;
   onStatusChange: (status: 'connected' | 'connecting' | 'disconnected') => void;
 }
@@ -67,6 +49,7 @@ export class P2PRoomManager {
   private isHostIntent: boolean;
   private lastKnownState: RoomState | null = null;
   private currentVote: string | null = null;
+  private createPeer: (id: string) => Peer;
   private onStateChange: (state: RoomState) => void;
   private onStatusChange: (status: 'connected' | 'connecting' | 'disconnected') => void;
 
@@ -102,6 +85,7 @@ export class P2PRoomManager {
       options.onStateChange(state);
     };
     this.onStatusChange = options.onStatusChange;
+    this.createPeer = options.createPeer;
 
     this.localSocketId = `p2p_${generateSecureId(10)}`;
 
@@ -152,7 +136,7 @@ export class P2PRoomManager {
     const hostId = this.getHostPeerId();
 
     try {
-      this.peer = createPeer(hostId);
+      this.peer = this.createPeer(hostId);
 
       this.peer.on('open', () => {
         if (this.isDestroyed) return;
@@ -222,7 +206,7 @@ export class P2PRoomManager {
     const guestId = `sp-guest-${this.cleanRoomId}-${generateSecureId(8)}`;
 
     try {
-      this.peer = createPeer(guestId);
+      this.peer = this.createPeer(guestId);
 
       this.peer.on('open', () => {
         if (this.isDestroyed) return;
