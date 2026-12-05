@@ -16,6 +16,10 @@ import { sh, snapshotBaseline } from './checks.mjs';
 const EVAL_DIR = import.meta.dirname;
 // Por defecto, el repo que contiene este script (evals/ vive en la raíz del repo).
 const REPO_SRC = resolve(process.env.SCRUMPOKER_REPO || join(EVAL_DIR, '..'));
+
+// Carga `.env` del repo (sin pisar variables ya definidas en el entorno).
+const ENV_FILE = join(REPO_SRC, '.env');
+if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
 // Resultados y copias de trabajo van FUERA del repo (no se versionan). El directorio
 // `work` se comparte con el contenedor de Playwright (ver compose.yaml) para que las
 // capturas de .playwright-mcp/ aparezcan en el workdir del host.
@@ -37,13 +41,18 @@ const USE_DOCKER = process.env.PI_USE_DOCKER !== '0';
 // Solo se excluyen en la raíz del repo: un filtro por basename también borraba
 // node_modules/**/dist (oxlint, vite, peerjs...) y dejaba node_modules corrupto.
 const IGNORED_ROOT_DIRS = new Set(['dist', '.playwright-mcp']);
+// Nunca se copian secretos locales a la copia de trabajo que ve el agente (`.env`, `.env.local`...).
+const isSecretFile = (name) => name.startsWith('.env') && name !== '.env.example';
 
 function createWorkDir(scenarioId) {
   const workDir = mkdtempSync(join(WORK_ROOT, `task-ui-${scenarioId}-`));
   cpSync(REPO_SRC, workDir, {
     recursive: true,
     verbatimSymlinks: true,
-    filter: (src) => !IGNORED_ROOT_DIRS.has(relative(REPO_SRC, src)),
+    filter: (src) => {
+      const rel = relative(REPO_SRC, src);
+      return !IGNORED_ROOT_DIRS.has(rel) && !isSecretFile(rel);
+    },
   });
   return workDir;
 }
@@ -317,7 +326,7 @@ async function main() {
 
   if (USE_DOCKER && !process.env.OPENROUTER_API_KEY) {
     throw new Error(
-      'La eval corre en Docker y necesita OPENROUTER_API_KEY en el entorno (usa una clave con límite de gasto). ' +
+      'La eval corre en Docker y necesita OPENROUTER_API_KEY (en `.env`, ver .env.example, o en el entorno; usa una clave con límite de gasto). ' +
         'Para ejecutarla en el host, bajo tu responsabilidad: PI_USE_DOCKER=0.',
     );
   }
