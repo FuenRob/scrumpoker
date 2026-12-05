@@ -58,6 +58,13 @@ jobs:
           VITE_P2P: 'false'
         run: pnpm run build
 
+      - name: Build P2P mode (dual connectivity)
+        env:
+          VITE_P2P: 'true'
+        run: |
+          pnpm exec vite build --outDir /tmp/scrumpoker-p2p-dist --emptyOutDir
+          ls /tmp/scrumpoker-p2p-dist/assets/ | grep -q '^p2pRoom-.*\.js$'
+
       - name: Package static frontend and Node backend
         run: |
           mkdir -p release/public release/backend
