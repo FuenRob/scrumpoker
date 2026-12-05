@@ -191,8 +191,8 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
       p2pManagerRef.current?.destroy();
       p2pManagerRef.current = null;
 
-      void import('../utils/p2pRoom')
-        .then(({ P2PRoomManager }) => {
+      void Promise.all([import('../utils/p2pRoom'), import('../utils/p2pPeer')])
+        .then(([{ P2PRoomManager }, { createPeer }]) => {
           if (p2pSessionIdRef.current !== sessionId || socketRef.current?.connected) return;
 
           const {
@@ -212,6 +212,7 @@ export function useScrumPoker({ initialRoomId }: UseScrumPokerProps) {
             deckType: deckType || 'modified-fibonacci',
             isHostIntent,
             initialState: curState && curState.roomId === targetRoomId ? curState : null,
+            createPeer,
             onStateChange: (state: RoomState) => {
               syncIncomingRoomState(state, p2pManagerRef.current?.getSocketId());
             },
