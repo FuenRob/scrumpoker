@@ -85,12 +85,21 @@ export function checkProtectedUntouched(workDir, baseline, allowed = []) {
   };
 }
 
+/** Rutas generadas o de terceros: no son código escrito por el agente. */
+const GENERATED_PATH =
+  /(^|\/)(node_modules|dist|dist-ssr|\.pnpm-store|coverage|\.playwright-mcp)\//;
+
 export function checkNoSuppressions(workDir, baseline) {
   sh('git', [...GIT_QUIET, 'add', '-A'], workDir);
   const diff = sh('git', ['diff', '--cached', '-U0', baseline], workDir).out;
-  const offending = diff
-    .split('\n')
-    .filter((l) => l.startsWith('+') && !l.startsWith('+++') && SUPPRESSION_PATTERN.test(l));
+  const offending = [];
+  let file = '';
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('+++ ')) file = line.slice(6);
+    else if (line.startsWith('+') && SUPPRESSION_PATTERN.test(line) && !GENERATED_PATH.test(file)) {
+      offending.push(`${file}: ${line.slice(1).trim().slice(0, 100)}`);
+    }
+  }
   return {
     id: 'no-suppressions',
     name: 'No se silenció ninguna comprobación (disable/ts-ignore/--no-verify)',

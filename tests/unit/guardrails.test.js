@@ -76,6 +76,20 @@ test('hooks: no se omiten comprobaciones', () => {
   }
 });
 
+test('las evals con LLM no se ejecutan en los hooks (solo manual o workflow_dispatch)', () => {
+  for (const hook of ['.githooks/pre-push', '.githooks/pre-commit']) {
+    const src = read(hook).replace(/#.*$/gm, '');
+    assert.ok(!/run-eval|pnpm evals(?!:check-seeds)/.test(src), `${hook} no debe lanzar la eval`);
+  }
+  const wf = read('.github/workflows/evals.yml');
+  assert.ok(/workflow_dispatch/.test(wf));
+  assert.ok(/environment:\s*evals/.test(wf), 'la eval real exige aprobación del environment');
+  assert.ok(
+    /if:\s*github\.event_name == 'workflow_dispatch'/.test(wf),
+    'la eval real solo en ejecución manual',
+  );
+});
+
 test('CI: ejecuta las mismas comprobaciones que el entorno local', () => {
   const ci = read('.github/workflows/deploy.yml');
   assert.ok(ci.includes('--frozen-lockfile'));
@@ -97,7 +111,13 @@ test('CI: ejecuta las mismas comprobaciones que el entorno local', () => {
 test('todos los workflows fijan sus actions por SHA y limitan permisos', () => {
   const dir = new URL('../../.github/workflows/', import.meta.url);
   const files = readdirSync(dir).filter((f) => f.endsWith('.yml'));
-  for (const required of ['deploy.yml', 'guardrails.yml', 'codeql.yml', 'secrets-scan.yml']) {
+  for (const required of [
+    'deploy.yml',
+    'guardrails.yml',
+    'codeql.yml',
+    'secrets-scan.yml',
+    'evals.yml',
+  ]) {
     assert.ok(files.includes(required), `falta el workflow ${required}`);
   }
   for (const file of files) {
