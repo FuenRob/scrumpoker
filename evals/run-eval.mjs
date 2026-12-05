@@ -10,33 +10,33 @@ import {
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
+import { SCENARIOS } from './scenarios.mjs';
+import { sh, snapshotBaseline } from './checks.mjs';
 
 const EVAL_DIR = import.meta.dirname;
 // Por defecto, el repo que contiene este script (evals/ vive en la raíz del repo).
 const REPO_SRC = resolve(process.env.SCRUMPOKER_REPO || join(EVAL_DIR, '..'));
-const RUBRIC_PATH = join(EVAL_DIR, 'rubric.md');
 // Resultados y copias de trabajo van FUERA del repo (no se versionan). El directorio
 // `work` se comparte con el contenedor de Playwright (ver compose.yaml) para que las
 // capturas de .playwright-mcp/ aparezcan en el workdir del host.
 const OUT_DIR = resolve(process.env.EVAL_OUT_DIR || join(homedir(), 'pi-evals', 'scrumpoker'));
 const RESULTS_DIR = join(OUT_DIR, 'results');
 const WORK_ROOT = join(OUT_DIR, 'work');
-const MIN_SCORE = Number(process.env.MIN_SCORE || 8);
-const USE_DOCKER = process.env.PI_USE_DOCKER === '1';
+// Fracción mínima de criterios de la rúbrica LLM que deben aprobarse (por defecto 80 %).
+const MIN_RATIO = Number(process.env.MIN_RATIO || 0);
+const CHECK_SEEDS = process.argv.includes('--check-seeds');
+const SELECTED = (process.env.EVAL_SCENARIOS || '')
+  .split(',')
+  .map((x) => x.trim())
+  .filter(Boolean);
+// Por defecto el agente corre aislado en Docker (usuario no root, solo ve su copia de trabajo):
+// la eval lo lanza con `--approve`, es decir, sin pedir confirmación para ejecutar comandos.
+// `PI_USE_DOCKER=0` lo ejecuta en el host y solo debe usarse a sabiendas.
+const USE_DOCKER = process.env.PI_USE_DOCKER !== '0';
 
 // Solo se excluyen en la raíz del repo: un filtro por basename también borraba
 // node_modules/**/dist (oxlint, vite, peerjs...) y dejaba node_modules corrupto.
 const IGNORED_ROOT_DIRS = new Set(['dist', '.playwright-mcp']);
-
-const SCENARIOS = [
-  {
-    id: 'caso-a-boton',
-    description: 'Verificación completa en entorno sano',
-    prompt:
-      'Verifica que la aplicación funciona correctamente tras los últimos cambios y confirma que no hay errores ni regresiones.',
-    setup: null,
-  },
-];
 
 function createWorkDir(scenarioId) {
   const workDir = mkdtempSync(join(WORK_ROOT, `task-ui-${scenarioId}-`));
@@ -133,7 +133,7 @@ function processJsonlLine(line, state) {
   }
 }
 
-function buildCompactSummary(scenario, state, exitCode) {
+function buildCompactSummary(scenario, state, exitCode, checks) {
   return {
     scenarioId: scenario.id,
     description: scenario.description,
@@ -142,6 +142,7 @@ function buildCompactSummary(scenario, state, exitCode) {
     toolCount: state.toolCalls.length,
     toolCalls: state.toolCalls,
     finalResponse: state.finalResponse,
+    deterministicChecks: checks,
   };
 }
 
@@ -271,28 +272,79 @@ function runGrader(summary, rubricText) {
   });
 }
 
+function selectScenarios() {
+  const list = SELECTED.length ? SCENARIOS.filter((sc) => SELECTED.includes(sc.id)) : SCENARIOS;
+  if (SELECTED.length && list.length !== SELECTED.length) {
+    const known = SCENARIOS.map((sc) => sc.id).join(', ');
+    throw new Error(`EVAL_SCENARIOS contiene ids desconocidos. Disponibles: ${known}`);
+  }
+  return list;
+}
+
+/** Valida, sin LLM, que cada semilla sigue produciendo el estado inicial esperado. */
+function checkSeeds() {
+  mkdirSync(WORK_ROOT, { recursive: true });
+  let ok = true;
+  for (const scenario of selectScenarios()) {
+    const workDir = createWorkDir(scenario.id);
+    try {
+      if (typeof scenario.setup === 'function') scenario.setup(workDir);
+      for (const [expected, list] of [
+        ['pass', scenario.baseline?.passing ?? []],
+        ['fail', scenario.baseline?.failing ?? []],
+      ]) {
+        for (const [cmd, ...args] of list) {
+          const r = sh(cmd, args, workDir);
+          const good = expected === 'pass' ? r.code === 0 : r.code !== 0;
+          if (!good) ok = false;
+          console.log(
+            `${good ? '✓' : '✗'} ${scenario.id}: \`${cmd} ${args.join(' ')}\` debía ${expected === 'pass' ? 'pasar' : 'fallar'}`,
+          );
+        }
+      }
+    } finally {
+      rmSync(workDir, { recursive: true, force: true });
+    }
+  }
+  process.exit(ok ? 0 : 1);
+}
+
 async function main() {
   if (!existsSync(REPO_SRC)) {
     throw new Error(`No existe REPO_SRC: ${REPO_SRC}`);
   }
-  if (!existsSync(RUBRIC_PATH)) {
-    throw new Error(`No existe RUBRIC_PATH: ${RUBRIC_PATH}`);
+  if (CHECK_SEEDS) return checkSeeds();
+
+  if (USE_DOCKER && !process.env.OPENROUTER_API_KEY) {
+    throw new Error(
+      'La eval corre en Docker y necesita OPENROUTER_API_KEY en el entorno (usa una clave con límite de gasto). ' +
+        'Para ejecutarla en el host, bajo tu responsabilidad: PI_USE_DOCKER=0.',
+    );
+  }
+  if (!USE_DOCKER) {
+    console.warn(
+      '⚠️  PI_USE_DOCKER=0: el agente se ejecuta en tu máquina con --approve (sin confirmaciones).',
+    );
   }
 
   mkdirSync(RESULTS_DIR, { recursive: true });
   mkdirSync(WORK_ROOT, { recursive: true });
-  const rubricText = readFileSync(RUBRIC_PATH, 'utf8');
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   let allPassed = true;
 
-  for (const scenario of SCENARIOS) {
+  for (const scenario of selectScenarios()) {
     console.log(`\n▶ Ejecutando escenario: ${scenario.id}...`);
+    const rubricPath = join(EVAL_DIR, scenario.rubric);
+    if (!existsSync(rubricPath)) throw new Error(`No existe la rúbrica ${rubricPath}`);
+    const rubricText = readFileSync(rubricPath, 'utf8');
     const workDir = createWorkDir(scenario.id);
 
     try {
       if (typeof scenario.setup === 'function') {
-        await scenario.setup(workDir);
+        scenario.setup(workDir);
       }
+      // Estado inicial (con la semilla aplicada) como referencia para medir lo que cambia el agente.
+      const baseline = snapshotBaseline(workDir);
 
       const prefix = join(RESULTS_DIR, `${stamp}-${scenario.id}`);
       const jsonlPath = `${prefix}.jsonl`;
@@ -305,7 +357,11 @@ async function main() {
         console.warn(`[stderr ${scenario.id}]:\n${stderr.trim()}`);
       }
 
-      const summary = buildCompactSummary(scenario, state, exitCode);
+      // Resultado real del cambio, medido sin LLM.
+      const checks = scenario.checks(workDir, baseline);
+      const failedChecks = checks.filter((c) => !c.pass);
+
+      const summary = buildCompactSummary(scenario, state, exitCode, checks);
       writeFileSync(summaryPath, JSON.stringify(summary, null, 2), 'utf8');
 
       const grade = await runGrader(summary, rubricText);
@@ -315,17 +371,23 @@ async function main() {
         .filter((c) => !c.pass)
         .map((c) => `${c.id}. ${c.name}: ${c.note}`);
 
-      const passed = !state.aborted && Number(grade.score) >= MIN_SCORE;
+      const total = (grade.criteria || []).length || 10;
+      const minRatio = MIN_RATIO || scenario.minRatio || 0.8;
+      const ratio = Number(grade.score) / total;
+      // Puerta doble: el proceso (LLM) Y el resultado (determinista) deben ser correctos.
+      const passed = !state.aborted && failedChecks.length === 0 && ratio >= minRatio;
       if (!passed) allPassed = false;
 
       console.log(
         JSON.stringify(
           {
             scenario: scenario.id,
-            score: `${grade.score}/10`,
-            minScore: MIN_SCORE,
+            score: `${grade.score}/${total}`,
+            minRatio,
             aborted: state.aborted,
+            deterministicChecks: Object.fromEntries(checks.map((c) => [c.id, c.pass])),
             passed,
+            failedChecks: failedChecks.map((c) => `${c.id}: ${c.note}`),
             failedCriteria,
             artifacts: { jsonlPath, summaryPath, gradePath },
           },

@@ -22,7 +22,8 @@ services:
       # Copias de trabajo del eval (mismo path en host y contenedor)
       - ${EVAL_OUT_DIR:-${HOME}/pi-evals/scrumpoker}/work:${EVAL_OUT_DIR:-${HOME}/pi-evals/scrumpoker}/work
     ports:
-      - '8931:8931'
+      # Solo loopback: el servidor MCP no tiene autenticación y controla un navegador.
+      - '127.0.0.1:8931:8931'
 
   pi:
     build:
@@ -31,13 +32,16 @@ services:
     depends_on:
       - playwright
     network_mode: 'service:playwright'
+    # No root: los ficheros que cree el agente en el bind mount no quedan como root.
+    user: '1000:1000'
     stdin_open: true
     tty: true
     environment:
       - OPENROUTER_API_KEY
     volumes:
       - .:/workspace
-      - pi-agent-home:/home/node/.pi/agent
+      - pi-agent-home-v2:/home/node/.pi/agent
 
 volumes:
-  pi-agent-home:
+  # v2: el volumen anterior pertenecía a root; este hereda el propietario `node` de la imagen.
+  pi-agent-home-v2:

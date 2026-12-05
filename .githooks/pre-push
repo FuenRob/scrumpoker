@@ -23,6 +23,8 @@ if echo "$CHANGED_FILES" | grep -qE '^(\.pi/|AGENTS\.md$|evals/)'; then
   EVAL_SCRIPT="${PI_EVAL_SCRIPT:-evals/run-eval.mjs}"
 
   if [[ -f "$EVAL_SCRIPT" ]]; then
+    echo "▶ [pre-push] Cambios en .pi/, AGENTS.md o evals/ — validando semillas (sin LLM)..."
+    pnpm evals:check-seeds
     echo "▶ [pre-push] Cambios en .pi/, AGENTS.md o evals/ — ejecutando evals (usa un LLM)..."
     SCRUMPOKER_REPO="$(pwd)" node "$EVAL_SCRIPT"
   else
