@@ -21,9 +21,11 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "typecheck": "tsc -b",
-    "test": "node --import tsx --test --experimental-test-coverage --test-coverage-include=\"src/utils/**\" --test-coverage-include=\"server/security.ts\" --test-coverage-lines=90 --test-coverage-branches=75 --test-coverage-functions=80 \"tests/unit/**/*.test.js\"",
+    "test": "node --import tsx --test --experimental-test-coverage --test-coverage-include=\"src/utils/**\" --test-coverage-include=\"server/**\" --test-coverage-exclude=\"server/index.ts\" --test-timeout=60000 --test-coverage-lines=92 --test-coverage-branches=80 --test-coverage-functions=85 \"tests/unit/**/*.test.js\"",
     "test:e2e": "tsx tests/run-e2e.js",
     "verify": "pnpm lint && pnpm format:check && pnpm build && pnpm test && pnpm test:e2e",
+    "evals": "node evals/run-eval.mjs",
+    "evals:check-seeds": "node evals/run-eval.mjs --check-seeds",
     "preview": "vite preview",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true"
   },
