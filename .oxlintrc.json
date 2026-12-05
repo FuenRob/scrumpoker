@@ -65,6 +65,8 @@
         "no-console": "off",
         "no-restricted-globals": "off",
         "typescript/no-explicit-any": "off",
+        "typescript/no-floating-promises": "off",
+        "typescript/no-unsafe-class-instance-assignment": "off",
         "no-restricted-imports": "off"
       }
     },
