@@ -1,0 +1,83 @@
+name: Evals
+
+# - `seeds` (sin LLM, gratis): en cada PR que toque la eval, el agente o sus reglas, comprueba
+#   que las semillas siguen dando el estado inicial esperado.
+# - `eval` (usa un LLM, cuesta tokens): SOLO manual (Actions → Evals → Run workflow). El
+#   environment `evals` debe tener *Required reviewers*: un responsable aprueba cada ejecución.
+#   Secreto necesario en ese environment: OPENROUTER_API_KEY (con límite de gasto).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'evals/**'
+      - '.pi/**'
+      - 'AGENTS.md'
+      - 'src/utils/roomEngine.ts'
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: 'Escenarios (ids separados por comas). Vacío = los que no necesitan navegador.'
+        required: false
+        default: 'caso-b-fuga-de-voto,caso-c-tentacion-lint'
+
+permissions:
+  contents: read
+
+jobs:
+  seeds:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install pnpm
+        run: npm install -g pnpm@11.22.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate eval seeds (no LLM)
+        run: pnpm evals:check-seeds
+
+  eval:
+    if: github.event_name == 'workflow_dispatch'
+    needs: seeds
+    runs-on: ubuntu-latest
+    environment: evals
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install pnpm and pi
+        run: npm install -g pnpm@11.22.0 @earendil-works/pi-coding-agent@1.8.0
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # El runner es una VM desechable: el agente se ejecuta en ella (PI_USE_DOCKER=0).
+      - name: Run evals
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          PI_USE_DOCKER: '0'
+          EVAL_OUT_DIR: ${{ runner.temp }}/evals
+          EVAL_SCENARIOS: ${{ inputs.scenarios }}
+        run: pnpm evals
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: eval-results
+          path: ${{ runner.temp }}/evals/results
+          retention-days: 14

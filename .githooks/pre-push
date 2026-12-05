@@ -11,26 +11,8 @@ else
   echo "⚠️  [pre-push] OpenSpec no está instalado; se omite la validación de specs."
 fi
 
-# Detecta qué archivos cambian respecto al upstream (o respecto al último commit si es rama nueva)
-if git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
-  CHANGED_FILES=$(git diff --name-only '@{u}..HEAD')
-else
-  CHANGED_FILES=$(git diff-tree --no-commit-id --name-only -r HEAD)
-fi
-
-if echo "$CHANGED_FILES" | grep -qE '^(\.pi/|AGENTS\.md$|evals/)'; then
-  # Versionada en el repo; PI_EVAL_SCRIPT permite sobrescribirla.
-  EVAL_SCRIPT="${PI_EVAL_SCRIPT:-evals/run-eval.mjs}"
-
-  if [[ -f "$EVAL_SCRIPT" ]]; then
-    echo "▶ [pre-push] Cambios en .pi/, AGENTS.md o evals/ — validando semillas (sin LLM)..."
-    pnpm evals:check-seeds
-    echo "▶ [pre-push] Cambios en .pi/, AGENTS.md o evals/ — ejecutando evals (usa un LLM)..."
-    SCRUMPOKER_REPO="$(pwd)" node "$EVAL_SCRIPT"
-  else
-    echo "❌ [pre-push] No se encontró $EVAL_SCRIPT; no se puede ejecutar la eval del agente." >&2
-    exit 1
-  fi
-fi
+# Las evals del agente (usan un LLM, tardan y cuestan tokens) NO se ejecutan aquí:
+#  - semillas (sin LLM): job `seeds` de .github/workflows/evals.yml en cada PR que toque evals/.pi/AGENTS.md
+#  - eval real: manual (`pnpm evals`) o workflow_dispatch del mismo workflow, con aprobación de un responsable
 
 echo "✅ [pre-push] Todas las comprobaciones pasaron."

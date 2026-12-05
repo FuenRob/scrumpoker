@@ -74,6 +74,6 @@ Ejecuta estas comprobaciones baratas y cita su resultado en el informe final (no
 4. **Privacidad**: `rg -n "gtag|google-analytics|document\.cookie|indexedDB" src server` solo debe mostrar el borrado de la cookie heredada `scrumpoker_username` en `LegalModal.tsx` y `utils/storage.ts`; sin cuentas, sin base de datos y sin rastreo de terceros.
 
 ## Criterio de cierre
-- Si el cambio toca `.pi/`, `AGENTS.md` o `evals/`, el hook `pre-push` ejecuta además la eval del agente (`evals/run-eval.mjs`, cuesta tokens): no la lances a mano salvo petición.
+- Si el cambio toca `.pi/`, `AGENTS.md` o `evals/`, el CI valida las semillas de la eval (sin LLM). La eval real con agente es manual (la lanza un responsable); no la ejecutes por tu cuenta, cuesta tokens.
 - Está **prohibido** responder al usuario dando por cerrada la tarea con la excusa de "no hice la comprobación visual".
 - Si se cumple el criterio del paso 3 (UI/flujos), DEBES ejecutar `lsof`, `pnpm dev`, `browser_navigate`, `browser_snapshot`, `browser_take_screenshot` y `browser_close` antes de redactar tu respuesta final. Solo puedes omitir Playwright si las herramientas `mcp__playwright__*` no existen o devuelven error de conexión (en cuyo caso debes reportar el error exacto y no dar la tarea por completada).

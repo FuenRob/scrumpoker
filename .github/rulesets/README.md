@@ -28,3 +28,11 @@ ruleset: CodeQL requiere que el repositorio sea público o tenga GitHub Advanced
 debe coexistir con la configuración "default setup" de Code scanning. Si confirmas que ambos
 funcionan en tu repo, añade los contextos `analyze` y `gitleaks` a `required_status_checks`.
 Activa también *Private vulnerability reporting* (Settings → Code security) para `SECURITY.md`.
+
+## Evals del agente
+
+La eval real (con LLM) no corre en ningún hook: es manual (`pnpm evals`) o el workflow
+`Evals` → *Run workflow*. Crea el environment `evals` (Settings → Environments) con
+*Required reviewers* y el secreto `OPENROUTER_API_KEY` (con límite de gasto): así un
+responsable aprueba cada ejecución. El job `seeds` (sin LLM) sí corre solo en los PR que
+tocan `evals/`, `.pi/` o `AGENTS.md`.
