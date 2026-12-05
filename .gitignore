@@ -23,3 +23,12 @@ dist-ssr
 *.sln
 *.sw?
 .playwright-mcp
+
+# Secretos y configuración local: nunca al repo
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*

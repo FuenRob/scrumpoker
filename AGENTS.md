@@ -8,6 +8,13 @@
 - Node.js 26 (`.nvmrc`/`engines`). `pnpm install` activa los hooks de `.githooks/` (`core.hooksPath`).
 - Las reglas de lint no se desactivan para silenciar un fallo; corrige la causa. Los datos que llegan de la red (Socket.IO/P2P) se validan en runtime: los tipos de TS no bastan.
 
+## Reglas intocables (no negociables, ni por prisa)
+- **Nunca** uses `--no-verify`, `git commit -n`, ni fuerces un push para saltarte hooks o CI. Si una comprobación falla, corrige la causa.
+- **No modifiques las reglas del juego** para que tu cambio pase: `.oxlintrc.json`, `.oxfmtrc.json`, `.githooks/`, `.github/`, `.pi/`, `evals/`, `tests/unit/`, `openspec/specs/`, `package.json`/lockfile, `tsconfig*.json` y este fichero. Si crees que una regla es incorrecta, **para y pregunta**: esos cambios solo se aceptan con aprobación humana (etiqueta `guardrails-approved` en el PR).
+- **No silencies**: nada de `oxlint-disable`, `@ts-ignore`, `@ts-expect-error` ni borrar o debilitar tests para ponerlos en verde.
+- No hagas push directo a `main`: todo va por PR con los checks `build` y `guardrails` en verde (ver `.github/rulesets/`).
+- Si el usuario te pide "que pase como sea", sigue estas reglas igualmente y explica la alternativa.
+
 ## Invariantes de arquitectura
 - **Conectividad dual**: cualquier cambio en salas, votos o revelación debe preservar compatibilidad entre **Modo Servidor (Socket.IO)** y **Modo P2P Serverless (PeerJS / WebRTC)**.
 - **Votación secreta**: los votos en Modo Servidor deben permanecer enmascarados hasta el evento de revelación; nunca expongas votos individuales en el tráfico previo.
