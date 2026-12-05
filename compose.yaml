@@ -36,6 +36,10 @@ services:
     user: '1000:1000'
     stdin_open: true
     tty: true
+    # Las variables se leen de `.env` (ver .env.example); si ya existen en tu shell, estas mandan.
+    env_file:
+      - path: .env
+        required: false
     environment:
       - OPENROUTER_API_KEY
     volumes:
