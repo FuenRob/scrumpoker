@@ -2,6 +2,7 @@ import express from 'express';
 import http from 'http';
 import { Server, Socket } from 'socket.io';
 import cors from 'cors';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import {
@@ -426,10 +427,22 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'Not found' });
 });
 
+// Límite de peticiones HTTP por IP (protege el acceso al sistema de ficheros al servir la SPA y
+// los estáticos). La IP respeta la lógica de proxy de confianza de getClientIp().
+const httpLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: Math.max(1, Number(process.env.MAX_HTTP_REQUESTS_PER_MIN) || 300),
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(getClientIp(req, trustProxyEnv)),
+  message: { error: 'Too many requests' },
+});
+
 // Serve frontend in production
 const distPath = process.env.STATIC_DIR
   ? path.resolve(process.env.STATIC_DIR)
   : path.resolve(__dirname, '../dist');
+app.use(httpLimiter);
 app.use(express.static(distPath));
 app.use((_req, res) => {
   res.sendFile(path.join(distPath, 'index.html'), (err) => {

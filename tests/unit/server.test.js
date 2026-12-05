@@ -14,6 +14,7 @@ process.env.STATIC_DIR = staticDir;
 process.env.ALLOWED_ORIGINS = 'https://poker.example.com';
 process.env.MAX_CONNECTIONS_PER_IP = '3';
 process.env.MAX_ROOM_CREATIONS_PER_IP = '3';
+process.env.MAX_HTTP_REQUESTS_PER_MIN = '40';
 delete process.env.NODE_ENV;
 delete process.env.TRUST_PROXY;
 
@@ -320,4 +321,20 @@ test('límite de creación de salas por IP', async () => {
   }
   s.emit('join_room', { roomId: roomName(), name: 'Creador' });
   await until(() => s.errors.some((e) => e.code === 'rate_limited'), 'límite de salas');
+});
+
+test('HTTP: límite de peticiones por IP al servir la SPA y los estáticos (429)', async () => {
+  const headers = { 'x-forwarded-for': '203.0.113.77' };
+  const statuses = [];
+  for (let i = 0; i < 45; i++) {
+    statuses.push((await fetch(`${base}/ruta/${i}`, { headers })).status);
+  }
+  assert.equal(statuses.filter((s) => s === 200).length, 40);
+  assert.ok(
+    statuses.slice(40).every((s) => s === 429),
+    'las peticiones sobrantes reciben 429',
+  );
+  // Otra IP no se ve afectada.
+  const other = await fetch(`${base}/ruta/x`, { headers: { 'x-forwarded-for': '203.0.113.78' } });
+  assert.equal(other.status, 200);
 });

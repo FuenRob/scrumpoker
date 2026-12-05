@@ -107,5 +107,6 @@ export function isValidVoteForDeck(vote: unknown, deckType: DeckType): vote is s
 }
 
 export function escapeMarkdownCell(text: string): string {
-  return text.replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
+  // Primero la barra invertida (si no, `\|` escaparía mal), después el separador de celda.
+  return text.replace(/\r?\n/g, ' ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').trim();
 }
