@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import {
   createRoom,
   hydrateRoomFromState,
@@ -226,3 +227,8 @@ console.log(
 );
 
 console.log('--- ALL ROOM ENGINE TESTS PASSED! ---');
+
+// Barra invertida: se escapa antes que `|` para que no pueda "comerse" el escape del separador.
+assert.equal(escapeMarkdownCell('a\\|b'), 'a\\\\\\|b');
+assert.equal(escapeMarkdownCell('C:\\ruta'), 'C:\\\\ruta');
+console.log('✓ escapeMarkdownCell escapes backslashes and pipes');

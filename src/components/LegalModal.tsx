@@ -12,7 +12,7 @@ import {
   CheckCircle2,
   Lock,
 } from 'lucide-react';
-import { STORAGE_KEYS } from '../utils/storage';
+import { STORAGE_KEYS, clearLegacyUsernameCookie } from '../utils/storage';
 
 export type LegalTab = 'notice' | 'privacy' | 'cookies' | 'terms';
 
@@ -57,9 +57,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
       }
     });
     // Clear legacy/cookie remnants
-    if (typeof document !== 'undefined') {
-      document.cookie = 'scrumpoker_username=; path=/; max-age=0; SameSite=Lax';
-    }
+    clearLegacyUsernameCookie();
     setConfirmClear(false);
     triggerClearSuccess();
   };

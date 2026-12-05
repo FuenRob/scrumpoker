@@ -57,6 +57,16 @@ export function getStoredUserName(): string {
   }
 }
 
+/**
+ * Borra la cookie heredada `scrumpoker_username` (versiones antiguas la usaban; hoy solo se usa
+ * localStorage). El atributo `Secure` se envía siempre: en `localhost` y HTTPS el navegador lo
+ * acepta; en HTTP plano la cookie heredada simplemente no se toca.
+ */
+export function clearLegacyUsernameCookie(): void {
+  if (typeof document === 'undefined') return;
+  document.cookie = 'scrumpoker_username=; path=/; max-age=0; SameSite=Lax; Secure';
+}
+
 export function setStoredUserName(name: string): void {
   const clean = name.trim();
   try {
@@ -68,7 +78,7 @@ export function setStoredUserName(name: string): void {
 
     // Limpieza de cookie residual si existiese previamente
     if (typeof document !== 'undefined' && document.cookie.includes('scrumpoker_username=')) {
-      document.cookie = 'scrumpoker_username=; path=/; max-age=0; SameSite=Lax';
+      clearLegacyUsernameCookie();
     }
   } catch {
     // Manejo de restricciones en navegadores (modo incógnito estricto, etc.)
