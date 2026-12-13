@@ -34,7 +34,7 @@
     "cors": "^2.8.6",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
-    "lucide-react": "^1.87.0",
+    "lucide-react": "^1.89.0",
     "peerjs": "^1.5.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -43,7 +43,7 @@
     "tsx": "^4.23.15"
   },
   "devDependencies": {
-    "@fontsource/ubuntu": "^5.3.0",
+    "@fontsource/ubuntu": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/canvas-confetti": "^1.9.0",
     "@types/cors": "^2.8.19",
@@ -53,12 +53,12 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
-    "oxfmt": "^0.81.0",
-    "oxlint": "^1.96.0",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "engines": {
     "node": ">=26 <27"
