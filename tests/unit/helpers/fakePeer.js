@@ -61,8 +61,14 @@ export class FakePeer extends Emitter {
     this.conns = new Set();
     defer(() => {
       if (this.destroyed) return;
-      if (failWith) return this.emit('error', { type: failWith });
-      if (network.peers.has(id)) return this.emit('error', { type: 'unavailable-id' });
+      if (failWith) {
+        this.emit('error', { type: failWith });
+        return;
+      }
+      if (network.peers.has(id)) {
+        this.emit('error', { type: 'unavailable-id' });
+        return;
+      }
       network.peers.set(id, this);
       this.emit('open', id);
     });
@@ -73,7 +79,8 @@ export class FakePeer extends Emitter {
     defer(() => {
       const remote = this.network.peers.get(remoteId);
       if (this.destroyed || !remote || remote.destroyed) {
-        return this.emit('error', { type: 'peer-unavailable' });
+        this.emit('error', { type: 'peer-unavailable' });
+        return;
       }
       const theirs = new FakeConn(this.id);
       mine.other = theirs;

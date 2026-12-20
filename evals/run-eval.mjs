@@ -300,11 +300,13 @@ function runGrader(summary, rubricText) {
 
     child.on('close', (code) => {
       if (code !== 0) {
-        return reject(new Error(`Grader salió con código ${code}: ${stderr}`));
+        reject(new Error(`Grader salió con código ${code}: ${stderr}`));
+        return;
       }
       const parsed = extractGraderJson(stdout);
       if (!parsed) {
-        return reject(new Error(`El grader no devolvió JSON válido:\n${stdout}`));
+        reject(new Error(`El grader no devolvió JSON válido:\n${stdout}`));
+        return;
       }
       resolvePromise(parsed);
     });
@@ -352,7 +354,10 @@ async function main() {
   if (!existsSync(REPO_SRC)) {
     throw new Error(`No existe REPO_SRC: ${REPO_SRC}`);
   }
-  if (CHECK_SEEDS) return checkSeeds();
+  if (CHECK_SEEDS) {
+    checkSeeds();
+    return;
+  }
 
   if (USE_DOCKER && !process.env.OPENROUTER_API_KEY) {
     throw new Error(

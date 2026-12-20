@@ -51,11 +51,17 @@ function handle(client, port) {
       client.write(chunk);
     });
     up.on('end', () => {
-      if (!gotResponse && pending.length > 0) return retry();
+      if (!gotResponse && pending.length > 0) {
+        retry();
+        return;
+      }
       client.end();
     });
     up.on('error', () => {
-      if (!gotResponse) return retry();
+      if (!gotResponse) {
+        retry();
+        return;
+      }
       finish();
     });
     up.on('close', () => {
