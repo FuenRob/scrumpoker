@@ -1,7 +1,7 @@
 services:
   playwright:
     # Fijada por digest (reproducible); Dependabot la propone para actualizar.
-    image: mcr.microsoft.com/playwright/mcp@sha256:2dfc17e08e8db54678ec965ce9ffb4100be0aa68135774d761bac9035ceb6668
+    image: mcr.microsoft.com/playwright/mcp@sha256:e2b408bd18452f9fcdbdda0d00c8377c430aaa6525cdc647e06557e4ec240fd3
     pull_policy: missing
     init: true
     stdin_open: true
